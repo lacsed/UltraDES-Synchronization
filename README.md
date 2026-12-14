@@ -157,11 +157,31 @@ A tese *Aplicação de autômatos sincronizáveis na segurança de sistemas a ev
 
 O estudo de caso do capítulo 6 (o SFM de oito dispositivos) não entra como teste dourado: a tese não publica a palavra nem a contagem de estados desse supervisor. O que ela publica com número fechado foi testado: a Pequena Fábrica Estendida fica com 18 estados, 122 transições e 90 transições de recuperação (Exemplo 4.3); a palavra `b` ressincroniza o par do Exemplo 5.4; no Exemplo 5.8 o Algoritmo 2, com o alfabeto `a, b, c`, devolve `ab`; na Pequena Fábrica do Exemplo 5.9, `b2 b1 a2 b2` leva ao estado inicial.
 
+## CDC 2021 — opacidade fraca
+
+Dulce-Galindo, Alves, Raffo e Pena, *Enforcing State-Based Opacity using Synchronizing Automata*, CDC 2021, doi:10.1109/CDC45484.2021.9683204.
+
+| Onde | API |
+| --- | --- |
+| Definição 3 (ISO forte) | `IsInitialStateOpaque` |
+| Definição 5 (ISO fraca) | `IsWeaklyInitialStateOpaque`. A palavra vazia não conta: ela está em toda linguagem gerada |
+| Definição 6 (IFO fraca) | `IsWeaklyInitialAndFinalStateOpaque` |
+| Teorema 1 e Corolário 1.1 | autômato completo, logo sincronizável, é ISO forte. O teste é `IsInitialStateOpaque` num autômato completo |
+| Teorema 2 | `CarefulSynchronizationEnforcesWeakInitialStateOpacity` |
+| Teorema 3 e Corolário 3.1 | `CarefulSynchronizationEnforcesWeakInitialAndFinalStateOpacity` e `IsStronglyConnected` |
+| Seção V | `MultiAgentCommunication`. O anel de cinco agentes com só o evento `b` leva o líder 4 ao agente 2 por `bbb`, e o único estado compatível com o estado final 2 é o 4. O modelo de Černý usa `ws` de comprimento 17 (`ab^4` três vezes, mais um `b`); a pré-imagem do estado 2 é `{0,1,2,3,4}` |
+
+`StatesLeadingTo` é a execução para trás da Seção V.
+
+## ACC 2021 — redução e localização
+
+Alves e Pena, *On the Reduction and Localization of Synchronizing Supervisors*, ACC 2021. Os Teoremas 1 e 2 são os Teoremas 2 e 3 da tese. `SynchronizingSupervision.Reduce` e `Localize` chamam o redutor e o localizador da UltraDES e testam a Definição 3.1.1 no resultado. A cobertura de controle não é reconstruída aqui: a UltraDES procura uma congruência, que é a hipótese dos teoremas.
+
+A fábrica grande da Seção IV está em `BigFactory`. Com a UltraDES 3.0.0 reproduz-se o que a estrutura publica de forma estável: supervisor monolítico com 16 estados e 100 transições; qualquer permutação de `r1 r2 r3 rB` leva ao estado inicial e é uma palavra mais curta (comprimento 4); supervisor reduzido com 8 estados, sincronizável em relação ao inicial; supervisores localizados com 5, 5 e 3 estados, cada um sincronizável em relação ao seu inicial. As contagens de transições do artigo (48 no reduzido, 23, 23 e 9 nos localizados) não se repetem nesta versão da UltraDES, que devolve 56, 28, 28 e 15. Os estados coincidem; as transições a mais são auto-laços que o redutor atual conserva. Por isso `r1 rB`, `r2 rB` e `rB`, as palavras locais desenhadas no artigo, não são necessariamente resets dos autômatos localizados desta versão.
+
 ## Ainda não implementado / precisa do Lucas
 
-- **CDC 2021**, Dulce-Galindo, Alves, Raffo e Pena, *Enforcing State-Based Opacity using Synchronizing Automata*, doi:10.1109/CDC45484.2021.9683204. O PDF não estava acessível. O estudo de caso do líder numa formação de agentes não foi reimplementado.
 - **DEDS 2023**. Não há artigo de sincronização com o Lucas como primeiro autor. *A multi-objective approach for manufacturing systems with multiple production routes* (Alves, Rafael, Batista, Pena) é de rotas de produção e ficou de fora.
-- **ACC 2021** (Alves e Pena, redução e localização). O texto do congresso não foi obtido à parte. Os Teoremas 2 e 3 estão na tese e o teste usa o redutor da UltraDES; a construção da cobertura de controle não foi reescrita aqui.
 - **SynchroP / SynchroPL** (Roman, 2009): o artigo é pago e não foi relido linha a linha. A implementação é o potencial da soma das distâncias de pares, com desempate pela ordem do alfabeto e um passo de Eppstein quando o passo não muda o conjunto.
 - **Natarajan, FOCS 1986**: não foi relido linha a linha. O método funde o par de menor índice.
 - Palavra de reset robusta a eventos incontroláveis no meio da palavra (trabalho futuro do manuscrito da TAC).

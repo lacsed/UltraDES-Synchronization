@@ -73,11 +73,14 @@ namespace UltraDES.Synchronization
         /// <param name="resetsToInitial">True when the reduced automaton has a careful reset to its initial state.</param>
         /// <returns>The reduced supervisor.</returns>
         /// <remarks>
-        /// Theorem 2 (Section 3.5) gives a sufficient condition (the reduced supervisor is normal and the
-        /// original initial state sits in only one cell of the control cover). This method does not
-        /// reimplement the cover; it uses the public UltraDES reducer and then tests Definition 3.1.1
-        /// on the result. The same pattern is the content of Theorem 3 (Section 3.6) for a localized
-        /// supervisor: pass each localized automaton to <see cref="SynchronizationExtensions.ShortestResetToInitialState"/>.
+        /// <para>
+        /// This is Theorem 1 of Alves and Pena, "On the Reduction and Localization of Synchronizing
+        /// Supervisors", ACC 2021, which is Theorem 2 of the 2020 thesis (Section 3.5). The sufficient
+        /// condition is that the reduced supervisor is normal and the monolithic initial state lies in
+        /// only one cell of the control cover. UltraDES searches for a control congruence, which meets
+        /// that condition. This method does not rebuild the cover; it calls
+        /// <see cref="DeterministicFiniteAutomaton.ReduceSupervisor"/> and tests Definition 3.1.1.
+        /// </para>
         /// </remarks>
         public static DeterministicFiniteAutomaton Reduce(
             DeterministicFiniteAutomaton plant,
@@ -87,6 +90,38 @@ namespace UltraDES.Synchronization
             var reduced = DeterministicFiniteAutomaton.ReduceSupervisor(plant, supervisor);
             resetsToInitial = reduced.ShortestResetToInitialState() != null;
             return reduced;
+        }
+
+        /// <summary>
+        /// Localizes <paramref name="supervisor"/> onto <paramref name="agents"/> and reports whether
+        /// every localized supervisor is synchronizing with respect to its own initial state.
+        /// </summary>
+        /// <param name="plant">The global plant passed to <see cref="DeterministicFiniteAutomaton.LocalizeSupervisor"/>.</param>
+        /// <param name="supervisor">The monolithic supervisor.</param>
+        /// <param name="agents">The component plants, one localized supervisor each.</param>
+        /// <param name="allResetToInitial">True when every localized supervisor resets to its initial state.</param>
+        /// <returns>The localized supervisors. Their order follows UltraDES and need not match <paramref name="agents"/>.</returns>
+        /// <remarks>
+        /// Theorem 2 of the ACC 2021 paper, which is Theorem 3 and Definition 3.6.1 of the thesis
+        /// (Section 3.6). The same congruence hypothesis as <see cref="Reduce"/> applies to each
+        /// local cover. The projection of a global synchronizing word onto a local alphabet is the
+        /// word the paper denotes P(w).
+        /// </remarks>
+        public static IReadOnlyList<DeterministicFiniteAutomaton> Localize(
+            DeterministicFiniteAutomaton plant,
+            DeterministicFiniteAutomaton supervisor,
+            IEnumerable<DeterministicFiniteAutomaton> agents,
+            out bool allResetToInitial)
+        {
+            var localized = DeterministicFiniteAutomaton.LocalizeSupervisor(plant, supervisor, agents).ToList();
+            allResetToInitial = true;
+            foreach (var local in localized)
+            {
+                if (local.ShortestResetToInitialState() == null)
+                    allResetToInitial = false;
+            }
+
+            return localized;
         }
     }
 }
