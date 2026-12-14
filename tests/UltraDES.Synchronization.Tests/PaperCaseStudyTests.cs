@@ -104,6 +104,104 @@ namespace UltraDES.Synchronization.Tests
             Assert.Equal(5, first.Size);
             Assert.Equal(5, second.Size);
             Assert.Equal(3, third.Size);
+
+            var trimmed = reduced.RemoveGlobalSelfLoops();
+            var local1 = first.RemoveGlobalSelfLoops();
+            var local2 = second.RemoveGlobalSelfLoops();
+            var local3 = third.RemoveGlobalSelfLoops();
+            Assert.Equal(8, trimmed.Size);
+            Assert.Equal(40, trimmed.Transitions.Count());
+            Assert.Equal(23, local1.Transitions.Count());
+            Assert.Equal(23, local2.Transitions.Count());
+            Assert.Equal(9, local3.Transitions.Count());
+            Assert.Equal(new[] { "b3", "r3" }, Dropped(reduced, trimmed));
+            Assert.Equal(new[] { "r1" }, Dropped(first, local1));
+            Assert.Equal(new[] { "r2" }, Dropped(second, local2));
+            Assert.Equal(new[] { "b3", "r3" }, Dropped(third, local3));
+
+            AssertSameClosedLoop(plant, reduced, trimmed);
+            AssertSameClosedLoop(plant, first, local1);
+            AssertSameClosedLoop(plant, second, local2);
+            AssertSameClosedLoop(plant, third, local3);
+
+            Assert.Equal(new[] { "r2", "rB" }, Names(local1.ShortestResetToInitialState()));
+            Assert.Equal(new[] { "r1", "rB" }, Names(local2.ShortestResetToInitialState()));
+            Assert.Equal(new[] { "rB" }, Names(local3.ShortestResetToInitialState()));
+            Assert.Equal(local1.InitialState, local1.Image(new[] { factory.Reset2, factory.ResetBuffer }).Single());
+            Assert.Equal(local2.InitialState, local2.Image(new[] { factory.Reset1, factory.ResetBuffer }).Single());
+            Assert.Equal(local3.InitialState, local3.Image(new[] { factory.ResetBuffer }).Single());
+            Assert.Null(local1.Image(new[] { factory.Reset1, factory.ResetBuffer }));
+            Assert.Null(local2.Image(new[] { factory.Reset2, factory.ResetBuffer }));
+            Assert.False(ResetsToInitial(first, factory.Reset1, factory.ResetBuffer));
+            Assert.False(ResetsToInitial(second, factory.Reset2, factory.ResetBuffer));
+
+            var withReset3 = trimmed.AddGlobalSelfLoops(new[] { factory.Reset3 });
+            Assert.Equal(48, withReset3.Transitions.Count());
+            Assert.Equal(8, withReset3.Transitions.Count(transition =>
+                transition.Trigger.Equals(factory.Reset3)
+                && transition.Origin.Equals(transition.Destination)));
+            AssertSameClosedLoop(plant, reduced, withReset3);
+            var restored = trimmed.AddGlobalSelfLoops(reduced.Events.Where(ev => !new HashSet<AbstractEvent>(trimmed.Events).Contains(ev)));
+            Assert.Equal(reduced.Transitions.Count(), restored.Transitions.Count());
+            Assert.Same(trimmed, trimmed.RemoveGlobalSelfLoops());
+        }
+
+        private static void AssertSameClosedLoop(
+            DeterministicFiniteAutomaton plant,
+            DeterministicFiniteAutomaton supervisor,
+            DeterministicFiniteAutomaton trimmed)
+        {
+            var left = Signature(SynchronousProduct.Compose(plant, supervisor, "with"));
+            var right = Signature(SynchronousProduct.Compose(plant, trimmed, "without"));
+            Assert.Empty(left.Except(right));
+            Assert.Empty(right.Except(left));
+        }
+
+        private static string[] Dropped(DeterministicFiniteAutomaton original, DeterministicFiniteAutomaton trimmed)
+        {
+            var kept = new HashSet<AbstractEvent>(trimmed.Events);
+            return original.Events.Where(ev => !kept.Contains(ev)).Select(ev => ev.ToString()).OrderBy(name => name).ToArray();
+        }
+
+        private static bool ResetsToInitial(DeterministicFiniteAutomaton automaton, params AbstractEvent[] word)
+        {
+            var image = automaton.Image(word);
+            return image != null && image.Count == 1 && image.Single().Equals(automaton.InitialState);
+        }
+
+        private static HashSet<string> Signature(DeterministicFiniteAutomaton product)
+        {
+            var outgoing = new Dictionary<AbstractState, List<Transition>>();
+            foreach (var transition in product.Transitions)
+            {
+                if (!outgoing.TryGetValue(transition.Origin, out var list))
+                {
+                    list = new List<Transition>();
+                    outgoing[transition.Origin] = list;
+                }
+
+                list.Add(transition);
+            }
+
+            var seen = new HashSet<AbstractState> { product.InitialState };
+            var stack = new List<AbstractState> { product.InitialState };
+            var signature = new HashSet<string>();
+            for (var i = 0; i < stack.Count; i++)
+            {
+                if (!outgoing.TryGetValue(stack[i], out var list)) continue;
+                foreach (var transition in list)
+                {
+                    signature.Add(transition.Origin + " -" + transition.Trigger + "-> " + transition.Destination);
+                    if (seen.Add(transition.Destination)) stack.Add(transition.Destination);
+                }
+            }
+
+            return signature;
+        }
+
+        private static string[] Names(System.Collections.Generic.IEnumerable<AbstractEvent> word)
+        {
+            return word.Select(ev => ev.ToString()).ToArray();
         }
 
         private static System.Collections.Generic.IEnumerable<AbstractEvent[]> Permutations(System.Collections.Generic.List<AbstractEvent> events)

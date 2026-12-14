@@ -145,6 +145,36 @@ namespace UltraDES.Synchronization.Tests
             Assert.Equal("0", automaton.Image(toInitial).Single().ToString());
         }
 
+        [Fact]
+        public void GlobalSelfLoopsRoundTripAndRejectARealEdge()
+        {
+            var idle = new State("0", Marking.Marked);
+            var busy = new State("1");
+            var start = new Event("a", Controllability.Controllable);
+            var finish = new Event("b", Controllability.Uncontrollable);
+            var loop = new Event("e", Controllability.Uncontrollable);
+            var automaton = new DeterministicFiniteAutomaton(
+                new[]
+                {
+                    new Transition(idle, start, busy),
+                    new Transition(busy, finish, idle),
+                    new Transition(idle, loop, idle),
+                    new Transition(busy, loop, busy)
+                },
+                idle,
+                "G");
+
+            var stripped = automaton.RemoveGlobalSelfLoops();
+            Assert.Equal(2, stripped.Transitions.Count());
+            Assert.DoesNotContain(stripped.Events, ev => ev.Equals(loop));
+            Assert.Same(stripped, stripped.RemoveGlobalSelfLoops());
+
+            var restored = stripped.AddGlobalSelfLoops(new[] { loop });
+            Assert.Equal(4, restored.Transitions.Count());
+            Assert.Equal(2, restored.Transitions.Count(transition => transition.Trigger.Equals(loop) && transition.Origin.Equals(transition.Destination)));
+            Assert.Throws<ArgumentException>(() => automaton.AddGlobalSelfLoops(new[] { start }));
+        }
+
         private static void AssertResets(DeterministicFiniteAutomaton automaton, System.Collections.Generic.IReadOnlyList<AbstractEvent> word, int exact)
         {
             Assert.NotNull(word);
