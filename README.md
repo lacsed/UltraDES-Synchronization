@@ -136,15 +136,33 @@ No benchmark em Release, a célula de 240 estados ficou nesta ordem de grandeza 
 | Γ_SYN | 0,011 s | 0,035 s |
 | modular | < 0,001 s | 0,0001 s |
 
+## Tese (UFMG, 2020)
+
+A tese *Aplicação de autômatos sincronizáveis na segurança de sistemas a eventos discretos* está coberta por capítulo. Os números abaixo são os da tese.
+
+| Onde | O que a tese define | API |
+| --- | --- | --- |
+| Def. 3.1.1 | sincronizável em relação ao estado inicial, Syn_q0 | `ShortestResetToInitialState` |
+| Prop. 3, Lema 1 | a composição paralela herda o sincronismo quando as projeções inversas das palavras se encontram | `SynchronizingSupervision.ProductResetToInitialStates` |
+| Teorema 1, Cor. 5 | existe palavra de sincronismo só com eventos não controláveis (e de recuperação) | `ShortestUncontrollableResetToInitialState` |
+| Teorema 2 | o supervisor reduzido continua sincronizável sob a condição de normalidade | `SynchronizingSupervision.Reduce` chama `ReduceSupervisor` da UltraDES e testa a Def. 3.1.1 no resultado. A cobertura de controle em si não foi reimplementada |
+| Teorema 3, Def. 3.6.1 | o mesmo para o supervisor localizado | `LocalizeSupervisor` da UltraDES, e em seguida `ShortestResetToInitialState` em cada resultado |
+| §4.1, Def. 4.2.1 | evento de recuperação; permutação de Σ_r sincroniza | `WithRecoveryEvent`, `IsRecoveryPermutationReset` |
+| Def. 4.2.2 | não-bloqueio ignorando Σ_r | `IsNonblockingIgnoringEvents` |
+| Def. 4.2.3, Cor. 5 | controlabilidade com Σ_nc ∪ Σ_r, e a síntese | `RecoverySupervision.Monolithic`. A UltraDES sintetiza com `nonBlocking: false` (Σ_r já é não controlável) e esta biblioteca poda os estados que só deixam de bloquear por causa de Σ_r |
+| Def. 4.3.1, §4.3 | supervisores locais e não-conflito sem Σ_r | `RecoverySupervision.LocalModular`, `AreNonconflictingIgnoringRecovery` |
+| Def. 5.1.1, Def. 5.2.1 | completar com auto-laços de eventos falsos | `CompleteWithSelfLoops` |
+| Def. 5.1.3–5.1.4, Algoritmo 1 | palavra de ressincronização, com a heurística do match | `ResynchronizationWord` |
+| Def. 5.2.2, Algoritmo 2 | palavra de sincronização para reconfiguração, com o branch-and-bound do tamanho da imagem | `SynchronizationWord` |
+
+O estudo de caso do capítulo 6 (o SFM de oito dispositivos) não entra como teste dourado: a tese não publica a palavra nem a contagem de estados desse supervisor. O que ela publica com número fechado foi testado: a Pequena Fábrica Estendida fica com 18 estados, 122 transições e 90 transições de recuperação (Exemplo 4.3); a palavra `b` ressincroniza o par do Exemplo 5.4; no Exemplo 5.8 o Algoritmo 2, com o alfabeto `a, b, c`, devolve `ab`; na Pequena Fábrica do Exemplo 5.9, `b2 b1 a2 b2` leva ao estado inicial.
+
 ## Ainda não implementado / precisa do Lucas
 
-Não inventei uma operação para preencher estes buracos.
-
-- **Tese** (UFMG, PPGEE, 2020, orientadora Patrícia Nascimento Pena), *Aplicação de autômatos sincronizáveis na segurança de sistemas a eventos discretos*, https://repositorio.ufmg.br/handle/1843/35025. A ficha e o resumo foram lidos; o PDF `Tese_Final.pdf` não foi baixado. O que a TASE 2022 publica (evento de recuperação, sincronização em relação ao estado inicial, Definições 4–7, Corolário 4) está na biblioteca. O que só estiver na tese, não.
-- **CDC 2021**, Dulce-Galindo, Alves, Raffo e Pena, *Enforcing State-Based Opacity using Synchronizing Automata*, doi:10.1109/CDC45484.2021.9683204. O PDF da IEEE não estava acessível. O manuscrito da TAC e o texto multi-agente cobrem a opacidade do estado inicial com palavra de sincronização; o estudo de caso do líder numa formação de agentes não foi reimplementado como exemplo separado.
-- **DEDS 2023**. Não apareceu um artigo de sincronização com o Lucas como primeiro autor. O artigo da DEDS de 2023 *A multi-objective approach for manufacturing systems with multiple production routes* (Alves, Rafael, Batista, Pena) é de rotas de produção, não de autômatos sincronizáveis, e ficou de fora.
-- **ACC e WODES** sobre autômatos sincronizáveis: não localizei um artigo com enunciado bastante preciso para implementar. O IFAC 2020 é a versão de congresso da TASE 2022 e está coberto por `WithRecoveryEvent`.
-- **Definição 8** da TASE (não-conflito dos supervisores modulares ignorando Σ_r) e o **Corolário 5** (síntese monolítica com a controlabilidade e o não-bloqueio modificados). Ligar isso ao `MonolithicSupervisor` da UltraDES seria mudar a UltraDES.
-- **SynchroP / SynchroPL** (Roman, Applied Mathematics and Computation, 2009): o artigo é pago e não foi relido linha a linha. A implementação é o potencial da soma das distâncias de pares, com desempate pela ordem do alfabeto e um passo de Eppstein quando o potencial não desce. Vale a pena o Lucas conferir o desempate.
-- **Natarajan, FOCS 1986**: o artigo não foi relido linha a linha. O método funde o par de menor índice por uma palavra mais curta de fusão, que é o esquema que Eppstein (1990) atribui a Natarajan e depois melhora escolhendo o par mais próximo.
-- Palavra de reset robusta a eventos incontroláveis no meio da palavra (trabalho futuro citado na conclusão do manuscrito da TAC).
+- **CDC 2021**, Dulce-Galindo, Alves, Raffo e Pena, *Enforcing State-Based Opacity using Synchronizing Automata*, doi:10.1109/CDC45484.2021.9683204. O PDF não estava acessível. O estudo de caso do líder numa formação de agentes não foi reimplementado.
+- **DEDS 2023**. Não há artigo de sincronização com o Lucas como primeiro autor. *A multi-objective approach for manufacturing systems with multiple production routes* (Alves, Rafael, Batista, Pena) é de rotas de produção e ficou de fora.
+- **ACC 2021** (Alves e Pena, redução e localização). O texto do congresso não foi obtido à parte. Os Teoremas 2 e 3 estão na tese e o teste usa o redutor da UltraDES; a construção da cobertura de controle não foi reescrita aqui.
+- **SynchroP / SynchroPL** (Roman, 2009): o artigo é pago e não foi relido linha a linha. A implementação é o potencial da soma das distâncias de pares, com desempate pela ordem do alfabeto e um passo de Eppstein quando o passo não muda o conjunto.
+- **Natarajan, FOCS 1986**: não foi relido linha a linha. O método funde o par de menor índice.
+- Palavra de reset robusta a eventos incontroláveis no meio da palavra (trabalho futuro do manuscrito da TAC).
+- O SFM do capítulo 6 da tese, no nível de um teste dourado com a palavra publicada. Os componentes estão só na figura.
