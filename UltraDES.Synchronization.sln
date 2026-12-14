@@ -1,0 +1,45 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{99EE6DC4-353B-472A-BA96-1999E52887A0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UltraDES.Synchronization", "src\UltraDES.Synchronization\UltraDES.Synchronization.csproj", "{05C27467-C7DF-40C6-A99C-185091C93D55}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{1C574F2F-B511-4977-AB8C-93909B0421A3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UltraDES.Synchronization.Tests", "tests\UltraDES.Synchronization.Tests\UltraDES.Synchronization.Tests.csproj", "{05CF5CAF-CF8E-4F1F-AE63-42C0D20FDED7}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "benchmarks", "benchmarks", "{F4A072D5-3468-4133-980F-C166E2785F2F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UltraDES.Synchronization.Bench", "benchmarks\UltraDES.Synchronization.Bench\UltraDES.Synchronization.Bench.csproj", "{B7632448-CB37-4B9B-8A9D-7A1CE09EB0F7}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{05C27467-C7DF-40C6-A99C-185091C93D55}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{05C27467-C7DF-40C6-A99C-185091C93D55}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{05C27467-C7DF-40C6-A99C-185091C93D55}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{05C27467-C7DF-40C6-A99C-185091C93D55}.Release|Any CPU.Build.0 = Release|Any CPU
+		{05CF5CAF-CF8E-4F1F-AE63-42C0D20FDED7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{05CF5CAF-CF8E-4F1F-AE63-42C0D20FDED7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{05CF5CAF-CF8E-4F1F-AE63-42C0D20FDED7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{05CF5CAF-CF8E-4F1F-AE63-42C0D20FDED7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B7632448-CB37-4B9B-8A9D-7A1CE09EB0F7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B7632448-CB37-4B9B-8A9D-7A1CE09EB0F7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B7632448-CB37-4B9B-8A9D-7A1CE09EB0F7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B7632448-CB37-4B9B-8A9D-7A1CE09EB0F7}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{05C27467-C7DF-40C6-A99C-185091C93D55} = {99EE6DC4-353B-472A-BA96-1999E52887A0}
+		{05CF5CAF-CF8E-4F1F-AE63-42C0D20FDED7} = {1C574F2F-B511-4977-AB8C-93909B0421A3}
+		{B7632448-CB37-4B9B-8A9D-7A1CE09EB0F7} = {F4A072D5-3468-4133-980F-C166E2785F2F}
+	EndGlobalSection
+EndGlobal

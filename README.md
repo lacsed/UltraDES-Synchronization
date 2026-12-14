@@ -1,3 +1,150 @@
-# New repo
+# UltraDES.Synchronization
 
-This repo was created by a Cursor cloud agent.
+Biblioteca C# separada da [UltraDES](https://github.com/lacsed/UltraDES) (LACSED, UFMG). Não altera a UltraDES: consome o pacote NuGet **UltraDES 3.0.0** (`netstandard2.1`) e reutiliza `DeterministicFiniteAutomaton`, `State`, `Event`, `Transition`, `Controllability` e a composição paralela.
+
+Uma transição ausente é indefinida. Uma palavra *careful* só é aplicada a um conjunto quando está definida em todos os estados desse conjunto. A UltraDES não tem observabilidade no evento; a máscara de observação é um conjunto de eventos passado pelo chamador.
+
+Licença: **GPL-3.0**, a mesma da UltraDES. Veja [LICENSE](LICENSE).
+
+## Compilar e testar
+
+Requer o SDK .NET 8 (a biblioteca em si é `netstandard2.1`).
+
+```bash
+dotnet build UltraDES.Synchronization.sln
+dotnet test tests/UltraDES.Synchronization.Tests/UltraDES.Synchronization.Tests.csproj
+dotnet run --project benchmarks/UltraDES.Synchronization.Bench
+```
+
+Para usar noutro projeto:
+
+```bash
+dotnet add reference caminho/para/src/UltraDES.Synchronization/UltraDES.Synchronization.csproj
+```
+
+```csharp
+using UltraDES;
+using UltraDES.Synchronization;
+```
+
+Os identificadores e a documentação XML estão em inglês. Cada método público cita a fonte e a complexidade.
+
+O diretório `reference/tac/` é o código Python que acompanhou o manuscrito da TAC (não é compilado). Os testes dourados comparam palavras, número de nós e as bandeiras de segurança com `reference/tac/results/`.
+
+## Pesquisa do Lucas
+
+Fontes lidas: o manuscrito da TAC (`Hiding the Initial State`, com `resetopacity.py`), o texto *Enforcing Initial-State Opacity in Multi-Agent Systems Using Synchronizing Automata*, e o artigo da TASE 2022 (arXiv:2008.13062), cuja versão de congresso é o IFAC 2020 *Synchronism recovery of discrete event systems*.
+
+### Opacidade do estado inicial
+
+`SynthesizeOpacityReset` é o Algoritmo 1 do manuscrito da TAC. As letras de `forcible` são tentadas na ordem dada; essa ordem escolhe qual palavra mais curta volta quando há várias.
+
+| Objetivo | Método | O que pede |
+| --- | --- | --- |
+| Γ_INC | `OpacityGoal.Inclusion` | certificado δ(QS, w) ⊆ δ(QNS, w) |
+| Γ_SYN | `OpacityGoal.Synchronization` | \|δ(QS, w) ∪ δ(QNS, w)\| = 1, na busca por pares (o número de nós bate com o Python) |
+| Γ_PUB | `OpacityGoal.Public` | a planta é ISO para as imagens correntes e para a máscara `observable` |
+
+```csharp
+var table = ManufacturingCell.IndexingTable(includeGrip: false);
+var secret = new[] { table.States.Single(s => s.ToString() == "2") };
+var others = table.States.Where(s => s.ToString() != "2");
+var move = table.Events.Where(e => e.ToString() is "rot1" or "push1");
+var word = table.SynthesizeOpacityReset(secret, others, move, OpacityGoal.Inclusion);
+// rot1, rot1, rot1, push1 — 47 nós na célula de 240 estados, 4 na mesa
+```
+
+Ainda no manuscrito:
+
+- `SatisfiesContainment` — o certificado, em O(|w| |Q0|).
+- `IsAdmissible` — a palavra está definida em todo Q0.
+- `IsInitialStateOpaque` — ISO forte: P_o(L(G, QS)) ⊆ P_o(L(G, QNS)).
+- `ForcedPrefix` — o laço G_w. `IsPubliclySafe` e `IsPrivatelySafe` usam esse laço.
+- `ShortestAnonymousWord` — palavra k-anônima mais curta (a margem da estimativa). k = 1 é o certificado.
+- `ModularResetWord` — concatena um reset careful de cada componente nas letras privadas dele. Na célula, `ManufacturingCell.ModularReset` devolve a palavra de comprimento 20 (Černý da mesa, `left³`, `abort`).
+- `MergeWithCerny` — cola C_n à planta. `AutomatonFamilies.CernyWord` tem comprimento (n − 1)² e leva todo estado ao estado nominal. As transições antigas ficam iguais.
+- `PrefixOutputInsertion` — prefixo só no canal de saída (a comparação com Ji, Yin e Lafortune). Não é publicamente seguro se a planta já não for ISO.
+- `SupervisedPrefix` — executa w na planta e depois S ‖ G a partir do estado inicial do supervisor (corolário de operação supervisionada).
+- `MinimumInitialEstimate` — estimador do estudo de caso (tamanho mínimo da estimativa e quantos nós o estimador tem).
+- `ManufacturingCell.Create()` — a célula da seção VII: 240 estados, 1605 transições, |Q0| = 40, |QS| = 8. `abort` é o único não observável. Os comandos forcíveis e também `grip`, `drop` e `take` estão marcados como controláveis; `scan`, `finish`, `fail` e `repair` como não controláveis. Essa partição não existe no Python; é a forma de preencher `Controllability`.
+
+A busca exata de um reset qualquer, com menos nós que Γ_SYN, é `ShortestResetWord` (subconjuntos, não pares).
+
+### Recuperação e sincronização com o estado inicial
+
+Alves e Pena, IEEE TASE 19(1):486–496, 2022 (doi:10.1109/TASE.2020.3041207):
+
+```csharp
+var recovery = new Event("r", Controllability.Uncontrollable);
+var resetting = plant.WithRecoveryEvent(recovery);          // IV-D1: todo estado vai ao inicial
+resetting.ShortestResetToInitialState();                    // Definição 4
+resetting.IsRecoveryPermutationReset(new[] { recovery }, new[] { recovery }); // Definição 5
+resetting.IsNonblockingIgnoringEvents(new[] { recovery });  // Definição 6
+```
+
+A Definição 7 (controlabilidade com Σ_u ∪ Σ_r) é o `IsControllable` da UltraDES, desde que o evento de recuperação seja não controlável. `SynchronousProduct.Compose` materializa o produto síncrono inteiro, incluindo pares inalcançáveis a partir do estado nominal: é o produto em que uma falha pode ter dessincronizado planta e supervisor.
+
+## Algoritmos clássicos
+
+| Método | O que faz | Complexidade |
+| --- | --- | --- |
+| `IsSynchronizing` | existe palavra careful de reset. Se o autômato é completo nas letras pedidas, usa o autômato de pares | O(\|Σ\| n²) no caso completo; conjunto das partes se for parcial |
+| `IsPairSynchronizable` | todo par tem uma palavra que o funde. Necessário sempre; suficiente quando as letras são totais | O(\|Σ\| n²) |
+| `ShortestResetWord` / `ResetThreshold` | palavra careful mais curta, por BFS no conjunto das partes, com orçamento de nós | O(\|Σ\| 2ⁿ), cortado por `ResetQuery.NodeBudget` |
+| `Image`, `Rank` | imagem e \|δ(Q, w)\|. Reset tem posto 1 | O(\|w\| n) |
+| `EppsteinResetWord` | funde sempre o par mais próximo (Eppstein, SIAM J. Comput. 1990). No caso completo e sincronizável o comprimento é no máximo (n³ − n) / 6 | O(\|Σ\| n²) mais as fusões |
+| `GreedyResetWord` | letra que mais encolhe a imagem; se nenhuma encolhe, um passo de Eppstein | |
+| `CycleResetWord` | no estilo do ciclo de Trahtman: se toda letra permuta a imagem, procura uma potência seguida de uma letra que encolhe | |
+| `NatarajanResetWord` | funde o par de menor índice. É o esquema anterior ao de Eppstein, não uma transcrição linha a linha do FOCS 1986 | |
+| `SynchroPResetWord`, `SynchroPLResetWord` | potencial = soma das distâncias de fusão dos pares; PL olha uma letra à frente (estilo Roman, AMC 2009) | |
+| `ResetQuery.From` | sincronização de um subconjunto | |
+| `ResetQuery.Into` com `Singleton` | reset para um estado nomeado, ou só entrada no subconjunto se `Singleton` for falso | |
+| `ResetQuery.Enabled` | evento desabilitado pelo supervisor conta como transição indefinida | |
+| `AutomatonFamilies.Cerny` | C_n, limiar (n − 1)² (Černý, 1964) | |
+| `AutomatonFamilies.Wielandt` | W_n, limiar n² − 3n + 3 | |
+| `RandomAutomata.Complete` / `Partial` | geradores com semente, para teste e benchmark | |
+| `ObservationExperiments` | palavra de homing ou de distinção de Moore/Mealy. A máscara de eventos não serve para isso: uma palavra fixa tem a mesma projeção a partir de todo estado. Pode-se usar a marcação como saída de Moore | até nⁿ partições; orçamento padrão 100 000 |
+
+```csharp
+var cerny = AutomatonFamilies.Cerny(4);
+cerny.IsSynchronizing();             // true
+cerny.ShortestResetWord().Count;     // 9
+cerny.Rank(AutomatonFamilies.CernyWord(4,
+    cerny.Events.Single(e => e.ToString() == "a"),
+    cerny.Events.Single(e => e.ToString() == "b"))); // 1
+```
+
+Num autômato parcial, `IsPairSynchronizable` pode ser verdadeiro e `IsSynchronizing` falso: as palavras que fundem os pares não se concatenam numa palavra definida em todos os estados. O lema dos pares está no manuscrito da TAC e vale para autômatos completos.
+
+## O que os testes cobrem
+
+- Limiar da Černý para n = 2..8, (n − 1)², e da Wielandt para n = 3..8, n² − 3n + 3.
+- As heurísticas devolvem uma palavra que de fato reseta, e não é mais curta que a palavra exata, na Černý (n ≤ 6) e em autômatos completos aleatórios.
+- A BFS exata coincide com a enumeração exaustiva até comprimento 6 em autômatos pequenos, completos e parciais.
+- Estudo de caso da célula de 240 estados: as mesmas palavras, os mesmos números de nós (47, 47, 2789) e as mesmas bandeiras de segurança, contra-exemplos, reset fresco, prefixo de saída e estimador (177 194 nós no reset de comprimento 4; estimativa mínima (2, 1)).
+- Mesa de 5 estados: Γ_INC, Γ_PUB, Γ_SYN e a palavra k-anônima para k = 1..4.
+- `Merge` com C_3 leva todo estado ao nominal e não muda a linguagem antiga.
+- Evento de recuperação e produto de dois eventos de recuperação privados.
+- Homing e distinção de Moore e Mealy.
+
+No benchmark em Release, a célula de 240 estados ficou nesta ordem de grandeza em relação aos tempos gravados em `reference/tac/results/case_study.json` (uma corrida do Python, não uma reexecução):
+
+| Busca | C# | Python (gravado) |
+| --- | --- | --- |
+| Γ_INC | 0,003 s | 0,0005 s |
+| Γ_PUB | 0,19 s | 0,24 s |
+| Γ_SYN | 0,011 s | 0,035 s |
+| modular | < 0,001 s | 0,0001 s |
+
+## Ainda não implementado / precisa do Lucas
+
+Não inventei uma operação para preencher estes buracos.
+
+- **Tese** (UFMG, PPGEE, 2020, orientadora Patrícia Nascimento Pena), *Aplicação de autômatos sincronizáveis na segurança de sistemas a eventos discretos*, https://repositorio.ufmg.br/handle/1843/35025. A ficha e o resumo foram lidos; o PDF `Tese_Final.pdf` não foi baixado. O que a TASE 2022 publica (evento de recuperação, sincronização em relação ao estado inicial, Definições 4–7, Corolário 4) está na biblioteca. O que só estiver na tese, não.
+- **CDC 2021**, Dulce-Galindo, Alves, Raffo e Pena, *Enforcing State-Based Opacity using Synchronizing Automata*, doi:10.1109/CDC45484.2021.9683204. O PDF da IEEE não estava acessível. O manuscrito da TAC e o texto multi-agente cobrem a opacidade do estado inicial com palavra de sincronização; o estudo de caso do líder numa formação de agentes não foi reimplementado como exemplo separado.
+- **DEDS 2023**. Não apareceu um artigo de sincronização com o Lucas como primeiro autor. O artigo da DEDS de 2023 *A multi-objective approach for manufacturing systems with multiple production routes* (Alves, Rafael, Batista, Pena) é de rotas de produção, não de autômatos sincronizáveis, e ficou de fora.
+- **ACC e WODES** sobre autômatos sincronizáveis: não localizei um artigo com enunciado bastante preciso para implementar. O IFAC 2020 é a versão de congresso da TASE 2022 e está coberto por `WithRecoveryEvent`.
+- **Definição 8** da TASE (não-conflito dos supervisores modulares ignorando Σ_r) e o **Corolário 5** (síntese monolítica com a controlabilidade e o não-bloqueio modificados). Ligar isso ao `MonolithicSupervisor` da UltraDES seria mudar a UltraDES.
+- **SynchroP / SynchroPL** (Roman, Applied Mathematics and Computation, 2009): o artigo é pago e não foi relido linha a linha. A implementação é o potencial da soma das distâncias de pares, com desempate pela ordem do alfabeto e um passo de Eppstein quando o potencial não desce. Vale a pena o Lucas conferir o desempate.
+- **Natarajan, FOCS 1986**: o artigo não foi relido linha a linha. O método funde o par de menor índice por uma palavra mais curta de fusão, que é o esquema que Eppstein (1990) atribui a Natarajan e depois melhora escolhendo o par mais próximo.
+- Palavra de reset robusta a eventos incontroláveis no meio da palavra (trabalho futuro citado na conclusão do manuscrito da TAC).

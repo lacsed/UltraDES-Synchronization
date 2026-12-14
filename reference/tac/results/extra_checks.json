@@ -1,0 +1,123 @@
+{
+ "extension_certificate_cases": 712,
+ "pub_not_extension_closed_cex": {
+  "delta": {
+   "0,b": 0,
+   "1,a": 0,
+   "1,b": 0,
+   "2,a": 2,
+   "2,b": 0,
+   "3,a": 1,
+   "3,b": 4,
+   "4,a": 2,
+   "4,b": 2
+  },
+  "QS": [
+   0,
+   1,
+   3,
+   4
+  ],
+  "QNS": [
+   2
+  ],
+  "obs": [
+   "a"
+  ],
+  "w": [],
+  "u": [
+   "b",
+   "b"
+  ]
+ },
+ "supervised_cases": 774,
+ "table_all": {
+  "iso": false,
+  "pub": [
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1"
+  ],
+  "inc": [
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1"
+  ],
+  "syn": [
+   "push1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1"
+  ]
+ },
+ "table_rot hidden": {
+  "iso": true,
+  "pub": [],
+  "inc": [
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1"
+  ],
+  "syn": [
+   "push1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1"
+  ]
+ },
+ "table_only scan": {
+  "iso": true,
+  "pub": [],
+  "inc": [
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1"
+  ],
+  "syn": [
+   "push1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "rot1",
+   "push1"
+  ]
+ }
+}

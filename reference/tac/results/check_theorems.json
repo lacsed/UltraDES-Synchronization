@@ -1,0 +1,19 @@
+{
+ "Lemma 1 (pairwise <=> single word, complete DFA)": 1500,
+ "Lemma 2 (concatenation of careful synchronizing words)": 2070,
+ "Theorem 1 (careful sync => weak ISO)": 322,
+ "Theorem 2 (parallel composition)": 246,
+ "Proposition 1 / Theorem 3 (Merge, Cerny word)": 300,
+ "Theorem 4 (inclusion => PP-safe, any P_o)": 525,
+ "Theorem 5 (full observation iff)": 1448,
+ "Proposition 2 (native: public => private)": 1448,
+ "Proposition 3 (fixed-prefix output insertion)": 1420,
+ "Proposition 4 (fresh reset event)": 1500,
+ "Proposition 5 (collapse lower bound)": 800,
+ "Theorem 6 (Algorithm 1 correct, complete, shortest)": 1200,
+ "Theorem 7 (reduction from careful synchronization)": 600,
+ "Theorem 8 (modular synthesis)": 379,
+ "Theorem 5 (general P_o characterization)": 1421,
+ "Theorem 6 (exact mode optimal)": 300,
+ "Theorem 8(c) (modular optimality)": 300
+}

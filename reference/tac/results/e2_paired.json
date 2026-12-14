@@ -1,0 +1,122 @@
+[
+ {
+  "n": 8,
+  "sigma": 2,
+  "incl": 44,
+  "sync": 24,
+  "paired": 24,
+  "avg_incl_on_sync": 2.0833333333333335,
+  "avg_sync": 5.083333333333333,
+  "ratio": 2.4399999999999995
+ },
+ {
+  "n": 8,
+  "sigma": 3,
+  "incl": 45,
+  "sync": 44,
+  "paired": 44,
+  "avg_incl_on_sync": 1.8636363636363635,
+  "avg_sync": 4.5227272727272725,
+  "ratio": 2.426829268292683
+ },
+ {
+  "n": 16,
+  "sigma": 2,
+  "incl": 24,
+  "sync": 21,
+  "paired": 21,
+  "avg_incl_on_sync": 2.9523809523809526,
+  "avg_sync": 9.047619047619047,
+  "ratio": 3.064516129032258
+ },
+ {
+  "n": 16,
+  "sigma": 3,
+  "incl": 32,
+  "sync": 30,
+  "paired": 30,
+  "avg_incl_on_sync": 2.8666666666666667,
+  "avg_sync": 7.866666666666666,
+  "ratio": 2.744186046511628
+ },
+ {
+  "n": 24,
+  "sigma": 2,
+  "incl": 12,
+  "sync": 11,
+  "paired": 11,
+  "avg_incl_on_sync": 6,
+  "avg_sync": 11.909090909090908,
+  "ratio": 1.9848484848484846
+ },
+ {
+  "n": 24,
+  "sigma": 3,
+  "incl": 18,
+  "sync": 18,
+  "paired": 18,
+  "avg_incl_on_sync": 4.666666666666667,
+  "avg_sync": 11.38888888888889,
+  "ratio": 2.4404761904761902
+ },
+ {
+  "n": 32,
+  "sigma": 2,
+  "incl": 9,
+  "sync": 6,
+  "paired": 6,
+  "avg_incl_on_sync": 3.6666666666666665,
+  "avg_sync": 18.5,
+  "ratio": 5.045454545454546
+ },
+ {
+  "n": 32,
+  "sigma": 3,
+  "incl": 16,
+  "sync": 16,
+  "paired": 16,
+  "avg_incl_on_sync": 4.875,
+  "avg_sync": 11.5,
+  "ratio": 2.358974358974359
+ },
+ {
+  "n": 48,
+  "sigma": 2,
+  "incl": 1,
+  "sync": 1,
+  "paired": 1,
+  "avg_incl_on_sync": 6,
+  "avg_sync": 21,
+  "ratio": 3.5
+ },
+ {
+  "n": 48,
+  "sigma": 3,
+  "incl": 3,
+  "sync": 3,
+  "paired": 3,
+  "avg_incl_on_sync": 6.333333333333333,
+  "avg_sync": 13.666666666666666,
+  "ratio": 2.1578947368421053
+ },
+ {
+  "n": 64,
+  "sigma": 2,
+  "incl": 0,
+  "sync": 0,
+  "paired": 0,
+  "avg_incl_on_sync": null,
+  "avg_sync": null,
+  "ratio": null
+ },
+ {
+  "n": 64,
+  "sigma": 3,
+  "incl": 0,
+  "sync": 0,
+  "paired": 0,
+  "avg_incl_on_sync": null,
+  "avg_sync": null,
+  "ratio": null
+ }
+]

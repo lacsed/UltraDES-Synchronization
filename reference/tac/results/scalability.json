@@ -1,0 +1,303 @@
+{
+ "E1_cell": [
+  {
+   "k": 1,
+   "states": 240,
+   "Q0": 40,
+   "inclusion": {
+    "length": 4,
+    "nodes": 47,
+    "time_s": 0.0004551710153464228,
+    "finished": true,
+    "public": true,
+    "private": true,
+    "verify_time_s": 0.19106015100260265
+   },
+   "sync": {
+    "length": 20,
+    "nodes": 2789,
+    "time_s": 0.03263924000202678,
+    "finished": true
+   },
+   "modular": {
+    "length": 20,
+    "time_s": 9.241999941878021e-05,
+    "image_singleton": true,
+    "check_time_s": 8.202201570384204e-05
+   },
+   "original_ISO": false,
+   "iso_check_time_s": 0.012165861000539735
+  },
+  {
+   "k": 2,
+   "states": 1200,
+   "Q0": 200,
+   "inclusion": {
+    "length": 4,
+    "nodes": 73,
+    "time_s": 0.0042774020112119615,
+    "finished": true,
+    "public": true,
+    "private": true,
+    "verify_time_s": 20.359465478977654
+   },
+   "sync": {
+    "length": 36,
+    "nodes": 90610,
+    "time_s": 3.7748431090149097,
+    "finished": true
+   },
+   "modular": {
+    "length": 36,
+    "time_s": 0.0001807970111258328,
+    "image_singleton": true,
+    "check_time_s": 0.0007011200068518519
+   },
+   "original_ISO": false,
+   "iso_check_time_s": 0.17433767797774635
+  },
+  {
+   "k": 3,
+   "states": 6000,
+   "Q0": 1000,
+   "inclusion": {
+    "length": 4,
+    "nodes": 107,
+    "time_s": 0.04154473097878508,
+    "finished": true
+   },
+   "sync": {
+    "length": null,
+    "nodes": 60001,
+    "time_s": 19.725439758010907,
+    "finished": false
+   },
+   "modular": {
+    "length": 52,
+    "time_s": 0.00019180600065737963,
+    "image_singleton": true,
+    "check_time_s": 0.0043901639874093235
+   }
+  },
+  {
+   "k": 4,
+   "states": 30000,
+   "Q0": 5000,
+   "inclusion": {
+    "length": 4,
+    "nodes": 150,
+    "time_s": 0.49169005602016114,
+    "finished": true
+   },
+   "sync": {
+    "length": null,
+    "nodes": 60001,
+    "time_s": 176.68510147798224,
+    "finished": false
+   },
+   "modular": {
+    "length": 68,
+    "time_s": 0.00027488998603075743,
+    "image_singleton": true,
+    "check_time_s": 0.03356071200687438
+   }
+  }
+ ],
+ "E2_random": [
+  {
+   "n": 8,
+   "sigma": 2,
+   "samples": 50,
+   "sync": 24,
+   "incl": 44,
+   "len_sync": 5.083333333333333,
+   "len_incl": 2.159090909090909,
+   "t_sync": 1.8316381610929965e-05,
+   "t_incl": 5.473538767546415e-06,
+   "capped": 0
+  },
+  {
+   "n": 8,
+   "sigma": 3,
+   "samples": 50,
+   "sync": 44,
+   "incl": 45,
+   "len_sync": 4.5227272727272725,
+   "len_incl": 1.8444444444444446,
+   "t_sync": 4.304479982238263e-05,
+   "t_incl": 5.353359738364816e-06,
+   "capped": 0
+  },
+  {
+   "n": 16,
+   "sigma": 2,
+   "samples": 50,
+   "sync": 21,
+   "incl": 24,
+   "len_sync": 9.047619047619047,
+   "len_incl": 2.875,
+   "t_sync": 6.70547626214102e-05,
+   "t_incl": 6.769280880689621e-06,
+   "capped": 0
+  },
+  {
+   "n": 16,
+   "sigma": 3,
+   "samples": 50,
+   "sync": 30,
+   "incl": 32,
+   "len_sync": 7.866666666666666,
+   "len_incl": 2.78125,
+   "t_sync": 0.00020036236150190235,
+   "t_incl": 1.003037963528186e-05,
+   "capped": 0
+  },
+  {
+   "n": 24,
+   "sigma": 2,
+   "samples": 50,
+   "sync": 11,
+   "incl": 12,
+   "len_sync": 11.909090909090908,
+   "len_incl": 5.583333333333333,
+   "t_sync": 0.0001374135009245947,
+   "t_incl": 1.098297769203782e-05,
+   "capped": 0
+  },
+  {
+   "n": 24,
+   "sigma": 3,
+   "samples": 50,
+   "sync": 18,
+   "incl": 18,
+   "len_sync": 11.38888888888889,
+   "len_incl": 4.666666666666667,
+   "t_sync": 0.002618561577401124,
+   "t_incl": 2.0479957456700503e-05,
+   "capped": 0
+  },
+  {
+   "n": 32,
+   "sigma": 2,
+   "samples": 50,
+   "sync": 6,
+   "incl": 9,
+   "len_sync": 18.5,
+   "len_incl": 4.444444444444445,
+   "t_sync": 0.001266126681584865,
+   "t_incl": 9.149577235803009e-06,
+   "capped": 0
+  },
+  {
+   "n": 32,
+   "sigma": 3,
+   "samples": 50,
+   "sync": 16,
+   "incl": 16,
+   "len_sync": 11.5,
+   "len_incl": 4.875,
+   "t_sync": 0.0015700236818520352,
+   "t_incl": 1.6609618323855102e-05,
+   "capped": 0
+  },
+  {
+   "n": 48,
+   "sigma": 2,
+   "samples": 50,
+   "sync": 1,
+   "incl": 1,
+   "len_sync": 21,
+   "len_incl": 6,
+   "t_sync": 0.00039568944077473134,
+   "t_incl": 4.240002017468214e-06,
+   "capped": 0
+  },
+  {
+   "n": 48,
+   "sigma": 3,
+   "samples": 50,
+   "sync": 3,
+   "incl": 3,
+   "len_sync": 13.666666666666666,
+   "len_incl": 6.333333333333333,
+   "t_sync": 0.0009363309398759157,
+   "t_incl": 1.171202107798308e-05,
+   "capped": 0
+  },
+  {
+   "n": 64,
+   "sigma": 2,
+   "samples": 50,
+   "sync": 0,
+   "incl": 0,
+   "len_sync": null,
+   "len_incl": null,
+   "t_sync": 7.14943918865174e-06,
+   "t_incl": 4.51789703220129e-06,
+   "capped": 0
+  },
+  {
+   "n": 64,
+   "sigma": 3,
+   "samples": 50,
+   "sync": 0,
+   "incl": 0,
+   "len_sync": null,
+   "len_incl": null,
+   "t_sync": 9.87874111160636e-06,
+   "t_incl": 6.507019861601293e-06,
+   "capped": 0
+  }
+ ],
+ "E3_merge": [
+  {
+   "n": 10,
+   "merge_time_s": 3.4178985515609384e-05,
+   "word_length": 81,
+   "check_time_s": 3.9449980249628425e-05,
+   "singleton": true
+  },
+  {
+   "n": 20,
+   "merge_time_s": 2.0485982531681657e-05,
+   "word_length": 361,
+   "check_time_s": 0.00028652697801589966,
+   "singleton": true
+  },
+  {
+   "n": 40,
+   "merge_time_s": 2.8687994927167892e-05,
+   "word_length": 1521,
+   "check_time_s": 0.002600961015559733,
+   "singleton": true
+  },
+  {
+   "n": 80,
+   "merge_time_s": 4.8604997573420405e-05,
+   "word_length": 6241,
+   "check_time_s": 0.030584495019866154,
+   "singleton": true
+  },
+  {
+   "n": 120,
+   "merge_time_s": 8.170201908797026e-05,
+   "word_length": 14161,
+   "check_time_s": 0.07961013898602687,
+   "singleton": true
+  },
+  {
+   "n": 160,
+   "merge_time_s": 0.0001107680145651102,
+   "word_length": 25281,
+   "check_time_s": 0.1913579099928029,
+   "singleton": true
+  },
+  {
+   "n": 200,
+   "merge_time_s": 0.00014230699161998928,
+   "word_length": 39601,
+   "check_time_s": 0.37300494697410613,
+   "singleton": true
+  }
+ ]
+}

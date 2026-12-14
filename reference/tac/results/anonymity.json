@@ -1,0 +1,92 @@
+{
+ "random_cases": 600,
+ "table_tradeoff": [
+  {
+   "k": 1,
+   "length": 4,
+   "word": [
+    "rot1",
+    "rot1",
+    "rot1",
+    "push1"
+   ],
+   "nodes": 13
+  },
+  {
+   "k": 2,
+   "length": 6,
+   "word": [
+    "push1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "push1"
+   ],
+   "nodes": 43
+  },
+  {
+   "k": 3,
+   "length": 11,
+   "word": [
+    "push1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "push1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "push1"
+   ],
+   "nodes": 240
+  },
+  {
+   "k": 4,
+   "length": 16,
+   "word": [
+    "push1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "push1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "push1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "rot1",
+    "push1"
+   ],
+   "nodes": 505
+  }
+ ],
+ "cell_k2_estimate": [
+  3,
+  2
+ ],
+ "cell_estimates": {
+  "1": [
+   2,
+   1
+  ],
+  "2": [
+   3,
+   2
+  ],
+  "3": [
+   4,
+   3
+  ],
+  "4": [
+   5,
+   4
+  ]
+ }
+}
