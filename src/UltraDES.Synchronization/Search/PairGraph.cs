@@ -103,6 +103,55 @@ namespace UltraDES.Synchronization
             return _distance[(i * _n) + j];
         }
 
+        /// <summary>
+        /// Image of every state under the shortest merging word of every pair.
+        /// Index (pair · n + state), with pair = i·n + j. A value of -1 means the word is undefined there.
+        /// Built in O(n³) from the shortest-path forest, which is the second stage of Eppstein's O(n³ + |Σ| n²) bound.
+        /// </summary>
+        public int[] MaterializePairImages()
+        {
+            var image = new int[_n * _n * _n];
+            for (var i = 0; i < image.Length; i++)
+                image[i] = -1;
+
+            var pairs = new List<int>();
+            for (var i = 0; i < _n; i++)
+            {
+                for (var j = i + 1; j < _n; j++)
+                {
+                    if (_distance[(i * _n) + j] > 0)
+                        pairs.Add((i * _n) + j);
+                }
+            }
+
+            pairs.Sort((left, right) =>
+            {
+                var byDistance = _distance[left].CompareTo(_distance[right]);
+                return byDistance != 0 ? byDistance : left.CompareTo(right);
+            });
+
+            foreach (var code in pairs)
+            {
+                var i = code / _n;
+                var j = code % _n;
+                var ev = _first[code];
+                if (ev < 0) continue;
+                var nextI = _automaton.Delta(i, ev);
+                var nextJ = _automaton.Delta(j, ev);
+                for (var state = 0; state < _n; state++)
+                {
+                    if (!_automaton.IsDefined(state, ev, _enabled))
+                        continue;
+                    var mid = _automaton.Delta(state, ev);
+                    var dest = nextI == nextJ ? mid : image[((nextI * _n) + nextJ) * _n + mid];
+                    image[(code * _n) + state] = dest;
+                    image[(((j * _n) + i) * _n) + state] = dest;
+                }
+            }
+
+            return image;
+        }
+
         public bool TryMergeWord(int i, int j, List<int> letters)
         {
             letters.Clear();

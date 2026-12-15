@@ -20,20 +20,12 @@ namespace UltraDES.Synchronization
         public static IReadOnlyList<AbstractEvent> Natarajan(DeterministicFiniteAutomaton automaton, ResetQuery query) =>
             Run(automaton, query, Strategy.Natarajan);
 
-        public static IReadOnlyList<AbstractEvent> SynchroP(DeterministicFiniteAutomaton automaton, ResetQuery query) =>
-            Run(automaton, query, Strategy.SynchroP);
-
-        public static IReadOnlyList<AbstractEvent> SynchroPL(DeterministicFiniteAutomaton automaton, ResetQuery query) =>
-            Run(automaton, query, Strategy.SynchroPL);
-
         private enum Strategy
         {
             Eppstein,
             Greedy,
             Cycle,
-            Natarajan,
-            SynchroP,
-            SynchroPL
+            Natarajan
         }
 
         private static IReadOnlyList<AbstractEvent> Run(DeterministicFiniteAutomaton automaton, ResetQuery query, Strategy strategy)
@@ -55,6 +47,7 @@ namespace UltraDES.Synchronization
             var seen = new HashSet<BitSet> { set };
             var guard = indexed.StateCount * indexed.StateCount + indexed.StateCount + 2;
             var builder = new BitSet.Builder(indexed.StateCount);
+            var pairImages = graph.MaterializePairImages();
             while (set.Count > 1)
             {
                 if (--guard < 0)
@@ -63,27 +56,20 @@ namespace UltraDES.Synchronization
                 switch (strategy)
                 {
                     case Strategy.Eppstein:
-                        step = EppsteinStep(indexed, graph, set, enabled);
+                        step = EppsteinStep(indexed, graph, pairImages, set);
                         break;
                     case Strategy.Natarajan:
                         step = NatarajanStep(indexed, graph, set, enabled);
                         break;
                     case Strategy.Greedy:
-                        step = OneLetter(indexed, set, alphabet, enabled, builder) ?? EppsteinStep(indexed, graph, set, enabled);
+                        step = OneLetter(indexed, set, alphabet, enabled, builder)
+                            ?? EppsteinStep(indexed, graph, pairImages, set);
                         break;
                     case Strategy.Cycle:
-                        step = OneLetter(indexed, set, alphabet, enabled, builder)
-                            ?? CycleStep(indexed, set, alphabet, enabled, builder)
-                            ?? EppsteinStep(indexed, graph, set, enabled);
-                        break;
-                    case Strategy.SynchroP:
-                        step = PotentialStep(indexed, graph, set, alphabet, enabled, builder, lookahead: false)
-                            ?? EppsteinStep(indexed, graph, set, enabled);
+                        step = TrahtmanCycle(indexed, graph, pairImages, set, enabled);
                         break;
                     default:
-                        step = PotentialStep(indexed, graph, set, alphabet, enabled, builder, lookahead: true)
-                            ?? EppsteinStep(indexed, graph, set, enabled);
-                        break;
+                        throw new InvalidOperationException("Unknown reset heuristic.");
                 }
 
                 if (step == null || !TryApply(indexed, set, step, enabled, builder, out var next))
@@ -93,7 +79,7 @@ namespace UltraDES.Synchronization
                 {
                     if (strategy == Strategy.Eppstein || strategy == Strategy.Natarajan)
                         return null;
-                    step = EppsteinStep(indexed, graph, set, enabled);
+                    step = EppsteinStep(indexed, graph, pairImages, set);
                     if (step == null || !TryApply(indexed, set, step, enabled, builder, out next) || next.Count >= set.Count)
                         return null;
                 }
@@ -109,10 +95,13 @@ namespace UltraDES.Synchronization
             return events;
         }
 
-        private static List<int> EppsteinStep(IndexedAutomaton indexed, PairGraph graph, BitSet set, Func<AbstractState, AbstractEvent, bool> enabled)
+        private static List<int> EppsteinStep(
+            IndexedAutomaton indexed,
+            PairGraph graph,
+            int[] pairImages,
+            BitSet set)
         {
             var states = set.ToList();
-            var best = int.MaxValue;
             var pairs = new List<(int dist, int i, int j)>();
             for (var a = 0; a < states.Count; a++)
             {
@@ -121,7 +110,6 @@ namespace UltraDES.Synchronization
                     var dist = graph.Distance(states[a], states[b]);
                     if (dist < 0) continue;
                     pairs.Add((dist, states[a], states[b]));
-                    if (dist < best) best = dist;
                 }
             }
 
@@ -134,15 +122,59 @@ namespace UltraDES.Synchronization
             });
 
             var letters = new List<int>();
-            var builder = new BitSet.Builder(indexed.StateCount);
+            var n = indexed.StateCount;
             foreach (var pair in pairs)
             {
                 if (!graph.TryMergeWord(pair.i, pair.j, letters)) continue;
-                if (TryApply(indexed, set, letters, enabled, builder, out var next) && next.Count < set.Count)
+                if (!TryPairImage(pairImages, n, set, pair.i, pair.j, out var next)) continue;
+                if (next.Count < set.Count)
                     return new List<int>(letters);
             }
 
             return null;
+        }
+
+        private static List<int> TrahtmanCycle(
+            IndexedAutomaton indexed,
+            PairGraph graph,
+            int[] pairImages,
+            BitSet set,
+            Func<AbstractState, AbstractEvent, bool> enabled)
+        {
+            var once = EppsteinStep(indexed, graph, pairImages, set);
+            if (once == null) return null;
+            var letters = new List<int>();
+            var current = set;
+            var builder = new BitSet.Builder(indexed.StateCount);
+            while (current.Count > 1)
+            {
+                if (!TryApply(indexed, current, once, enabled, builder, out var next) || next.Count >= current.Count)
+                    break;
+                letters.AddRange(once);
+                current = next;
+            }
+
+            return letters.Count == 0 ? null : letters;
+        }
+
+        private static bool TryPairImage(int[] pairImages, int n, BitSet set, int i, int j, out BitSet next)
+        {
+            var builder = new BitSet.Builder(n);
+            var row = ((i * n) + j) * n;
+            foreach (var state in set.ToList())
+            {
+                var dest = pairImages[row + state];
+                if (dest < 0)
+                {
+                    next = null;
+                    return false;
+                }
+
+                builder.Add(dest);
+            }
+
+            next = builder.ToSet();
+            return true;
         }
 
         private static List<int> NatarajanStep(IndexedAutomaton indexed, PairGraph graph, BitSet set, Func<AbstractState, AbstractEvent, bool> enabled)
@@ -186,116 +218,6 @@ namespace UltraDES.Synchronization
 
             if (chosen < 0) return null;
             return new List<int> { chosen };
-        }
-
-        private static List<int> CycleStep(
-            IndexedAutomaton indexed,
-            BitSet set,
-            IReadOnlyList<int> alphabet,
-            Func<AbstractState, AbstractEvent, bool> enabled,
-            BitSet.Builder builder)
-        {
-            List<int> best = null;
-            foreach (var rotate in alphabet)
-            {
-                if (rotate < 0) continue;
-                var current = set;
-                var prefix = new List<int>();
-                for (var k = 1; k <= indexed.StateCount; k++)
-                {
-                    if (!indexed.TryImage(current, rotate, enabled, builder)) break;
-                    current = builder.ToSet();
-                    prefix.Add(rotate);
-                    if (current.Count < set.Count)
-                    {
-                        Consider(prefix, ref best);
-                        break;
-                    }
-
-                    foreach (var reduce in alphabet)
-                    {
-                        if (reduce < 0) continue;
-                        if (!indexed.TryImage(current, reduce, enabled, builder)) continue;
-                        if (builder.ToSet().Count >= current.Count) continue;
-                        var candidate = new List<int>(prefix) { reduce };
-                        Consider(candidate, ref best);
-                    }
-
-                    if (current.Equals(set)) break;
-                }
-            }
-
-            return best;
-        }
-
-        private static List<int> PotentialStep(
-            IndexedAutomaton indexed,
-            PairGraph graph,
-            BitSet set,
-            IReadOnlyList<int> alphabet,
-            Func<AbstractState, AbstractEvent, bool> enabled,
-            BitSet.Builder builder,
-            bool lookahead)
-        {
-            var currentPhi = Phi(graph, set, indexed.StateCount);
-            List<int> bestWord = null;
-            var bestPhi = currentPhi;
-            var bestSize = set.Count;
-
-            void Consider(List<int> letters, BitSet image)
-            {
-                if (image.Count > set.Count || image.Equals(set)) return;
-                var phi = Phi(graph, image, indexed.StateCount);
-                if (image.Count == set.Count && phi >= currentPhi) return;
-                var better = bestWord == null
-                    || image.Count < bestSize
-                    || (image.Count == bestSize && phi < bestPhi)
-                    || (image.Count == bestSize && phi == bestPhi && letters.Count < bestWord.Count);
-                if (!better) return;
-                bestPhi = phi;
-                bestSize = image.Count;
-                bestWord = new List<int>(letters);
-            }
-
-            foreach (var first in alphabet)
-            {
-                if (first < 0) continue;
-                if (!indexed.TryImage(set, first, enabled, builder)) continue;
-                var once = builder.ToSet();
-                Consider(new List<int> { first }, once);
-                if (!lookahead) continue;
-                foreach (var second in alphabet)
-                {
-                    if (second < 0) continue;
-                    if (!indexed.TryImage(once, second, enabled, builder)) continue;
-                    Consider(new List<int> { first, second }, builder.ToSet());
-                }
-            }
-
-            return bestWord;
-        }
-
-        private static long Phi(PairGraph graph, BitSet set, int n)
-        {
-            var states = set.ToList();
-            var sentinel = (long)n * n + 5;
-            long total = 0;
-            for (var a = 0; a < states.Count; a++)
-            {
-                for (var b = a + 1; b < states.Count; b++)
-                {
-                    var dist = graph.Distance(states[a], states[b]);
-                    total += dist < 0 ? sentinel : dist;
-                }
-            }
-
-            return total;
-        }
-
-        private static void Consider(List<int> candidate, ref List<int> best)
-        {
-            if (best == null || candidate.Count < best.Count)
-                best = new List<int>(candidate);
         }
 
         private static bool TryApply(

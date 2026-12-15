@@ -229,4 +229,28 @@ namespace UltraDES.Synchronization
         /// <summary>Gets the Černý letter b.</summary>
         public AbstractEvent CycleLetter { get; }
     }
+
+    /// <summary>
+    /// Cost used by <see cref="SynchronizationExtensions.SynchroPResetWord"/> and
+    /// <see cref="SynchronizationExtensions.SynchroPLResetWord"/> when several pairs can be merged.
+    /// </summary>
+    /// <remarks>
+    /// Both costs look one merging word ahead. In the name SynchroPL, L is the length reward added to the
+    /// cost, not a lookahead depth.
+    /// </remarks>
+    public enum SynchroCost
+    {
+        /// <summary>
+        /// Sum of the shortest pair-merge distances inside the image set. This is the cost of Roman,
+        /// Applied Mathematics and Computation, 2009, as restated by Sarac et al., Expert Systems with
+        /// Applications, 2021. It is the default.
+        /// </summary>
+        ImagePotential = 0,
+
+        /// <summary>
+        /// Sum, over the pairs currently active, of the change in merge distance caused by the candidate
+        /// word. The pair being merged contributes 0. This is the cost in Roman, WASET, 2007.
+        /// </summary>
+        PairwiseDelta = 1
+    }
 }

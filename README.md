@@ -94,11 +94,13 @@ Definition 7 (controllability with Σ_u ∪ Σ_r) is UltraDES's `IsControllable`
 | `IsPairSynchronizable` | every pair has a word that merges it. Necessary in every case; sufficient when the letters are total | O(\|Σ\| n²) |
 | `ShortestResetWord` / `ResetThreshold` | shortest careful word, by BFS on the power set, with a node budget | O(\|Σ\| 2ⁿ), cut off by `ResetQuery.NodeBudget` |
 | `Image`, `Rank` | the image and \|δ(Q, w)\|. A reset has rank 1 | O(\|w\| n) |
-| `EppsteinResetWord` | always merges the closest pair (Eppstein, SIAM J. Comput. 1990). In the complete synchronizing case the length is at most (n³ − n) / 6 | O(\|Σ\| n²) plus the merges |
-| `GreedyResetWord` | the letter that shrinks the image the most; if none shrinks it, one Eppstein step | |
-| `CycleResetWord` | in the style of Trahtman's cycle: if every letter permutes the image, look for a power followed by a letter that shrinks it | |
-| `NatarajanResetWord` | merges the pair of least index. This is the scheme that precedes Eppstein's, not a line-by-line transcription of FOCS 1986 | |
-| `SynchroPResetWord`, `SynchroPLResetWord` | potential = sum of the pairwise merge distances; PL looks one letter ahead (in the style of Roman, AMC 2009) | |
+| `EppsteinResetWord` | merges a closest pair (Eppstein, SIAM J. Comput. 1990). On a complete synchronizing automaton the length is at most (n³ − n) / 6 | O(n³ + \|Σ\| n²) |
+| `GreedyResetWord` | the letter that shrinks the image the most; if none shrinks it, one Eppstein step. This is not Eppstein's own "greedy", which is `EppsteinResetWord` | |
+| `CycleResetWord` | Trahtman's cycle modification of Eppstein (arXiv:0709.1197): the chosen pair word w is replaced by the power w^k at which the image size stops decreasing | O(n³ + \|Σ\| n²) plus the powers |
+| `NatarajanResetWord` | Algorithm 2 of Natarajan, FOCS 1986. The paper picks any mergeable pair; this method takes the least-index pair and a shortest careful merge word | |
+| `SynchroPResetWord` | Roman's SynchroP. Default cost: φ of the image (AMC 2009 / Sarac et al. 2021). `SynchroCost.PairwiseDelta` is the 2007 sum of distance changes | O(n⁵ + \|Σ\| n²) |
+| `SynchroPLResetWord` | the same search with the length of the merging word added to the cost. L is that length reward, not a lookahead | O(n⁵ + \|Σ\| n²) |
+| `IsMonotonic`, `ShortestMonotonicResetWord` | Eppstein's interval automaton. A shortest reset when every letter preserves a cyclic order | O(\|Σ\| n²); length at most n² − 2n + 1 |
 | `ResetQuery.From` | synchronization of a subset | |
 | `ResetQuery.Into` with `Singleton` | reset to a named state, or merely entry into the subset when `Singleton` is false | |
 | `ResetQuery.Enabled` | an event disabled by the supervisor counts as an undefined transition | |
@@ -117,6 +119,8 @@ cerny.Rank(AutomatonFamilies.CernyWord(4,
 ```
 
 On a partial automaton, `IsPairSynchronizable` can be true while `IsSynchronizing` is false: the words that merge the pairs do not concatenate into a word defined at every state. The pair lemma is in the TAC manuscript and holds for complete automata.
+
+On Roman's 5-state automaton (letters a, b; rows of δ are 0,0,3,2,4 and 3,0,1,4,2), the default cost gives SynchroPL `abbabbbababba` (length 13) and SynchroP `ababbabbbababba` (length 15). The 2007 cost gives SynchroPL `abbababbababba` (length 14) and SynchroP the same 15-letter word. The Černý and Wielandt automata are monotonic, so `ShortestMonotonicResetWord` meets the known thresholds.
 
 ## What the tests cover
 
@@ -189,8 +193,5 @@ The reduced supervisor, without `b3` and without `r3`, has 40 transitions, rathe
 
 ## Not yet implemented / open items
 
-- **DEDS 2023**. No synchronization paper in this line of work was found there. *A multi-objective approach for manufacturing systems with multiple production routes* (Alves, Rafael, Batista, Pena) is about production routes and was left out.
-- **SynchroP / SynchroPL** (Roman, 2009): the paper is paywalled and was not re-read line by line. The implementation is the potential given by the sum of pairwise distances, with ties broken by alphabet order, and an Eppstein step when the step does not change the set.
-- **Natarajan, FOCS 1986**: not re-read line by line. The method merges the pair of least index.
 - A reset word robust to uncontrollable events in the middle of the word (future work of the TAC manuscript).
 - The FMS of Chapter 6 of the thesis, at the level of a golden test with a published word. The components appear only in the figure.

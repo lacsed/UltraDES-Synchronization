@@ -56,6 +56,13 @@ namespace UltraDES.Synchronization.Tests
                 AssertResets(automaton, automaton.NatarajanResetWord(), exact);
                 AssertResets(automaton, automaton.SynchroPResetWord(), exact);
                 AssertResets(automaton, automaton.SynchroPLResetWord(), exact);
+                var bound = (n * n * n - n) / 6;
+                Assert.True(automaton.EppsteinResetWord().Count <= bound);
+                Assert.True(automaton.IsMonotonic());
+                var monotonic = automaton.ShortestMonotonicResetWord();
+                Assert.NotNull(monotonic);
+                Assert.Equal(exact, monotonic.Count);
+                Assert.Equal(1, automaton.Rank(monotonic));
             }
 
             for (var seed = 0; seed < 12; seed++)
@@ -68,6 +75,52 @@ namespace UltraDES.Synchronization.Tests
                 AssertResets(automaton, automaton.NatarajanResetWord(), automaton.ResetThreshold().Value);
                 AssertResets(automaton, automaton.SynchroPResetWord(), automaton.ResetThreshold().Value);
                 AssertResets(automaton, automaton.SynchroPLResetWord(), automaton.ResetThreshold().Value);
+            }
+        }
+
+        [Fact]
+        public void RomanFiveStateExampleMatchesBothSynchroCosts()
+        {
+            var states = new State[5];
+            for (var i = 0; i < states.Length; i++)
+                states[i] = new State(i.ToString(System.Globalization.CultureInfo.InvariantCulture), i == 0 ? Marking.Marked : Marking.Unmarked);
+            var a = new Event("a", Controllability.Controllable);
+            var b = new Event("b", Controllability.Controllable);
+            int[] byA = { 0, 0, 3, 2, 4 };
+            int[] byB = { 3, 0, 1, 4, 2 };
+            var transitions = new Transition[10];
+            for (var i = 0; i < 5; i++)
+            {
+                transitions[(2 * i)] = new Transition(states[i], a, states[byA[i]]);
+                transitions[(2 * i) + 1] = new Transition(states[i], b, states[byB[i]]);
+            }
+
+            var automaton = new DeterministicFiniteAutomaton(transitions, states[0], "A0");
+            var query = new ResetQuery { Alphabet = new[] { a, b } };
+
+            Assert.Equal("abbabbbababba", string.Join("", Names(automaton.SynchroPLResetWord(query))));
+            Assert.Equal(13, automaton.SynchroPLResetWord(query).Count);
+            Assert.Equal("ababbabbbababba", string.Join("", Names(automaton.SynchroPResetWord(query))));
+            Assert.Equal(15, automaton.SynchroPResetWord(query).Count);
+            Assert.Equal("abbababbababba", string.Join("", Names(automaton.SynchroPLResetWord(query, SynchroCost.PairwiseDelta))));
+            Assert.Equal("ababbabbbababba", string.Join("", Names(automaton.SynchroPResetWord(query, SynchroCost.PairwiseDelta))));
+            Assert.Equal(1, automaton.Rank(automaton.SynchroPLResetWord(query, SynchroCost.PairwiseDelta)));
+            Assert.NotNull(automaton.NatarajanResetWord(query));
+            Assert.Equal(1, automaton.Rank(automaton.NatarajanResetWord(query)));
+        }
+
+        [Fact]
+        public void WielandtIsMonotonicAndTheIntervalSearchMeetsTheThreshold()
+        {
+            for (var n = 3; n <= 6; n++)
+            {
+                var automaton = AutomatonFamilies.Wielandt(n);
+                Assert.True(automaton.IsMonotonic());
+                var word = automaton.ShortestMonotonicResetWord();
+                Assert.Equal(automaton.ResetThreshold().Value, word.Count);
+                Assert.Equal(1, automaton.Rank(word));
+                var bound = (n * n) - (2 * n) + 1;
+                Assert.True(word.Count <= bound);
             }
         }
 

@@ -214,8 +214,10 @@ namespace UltraDES.Synchronization
         /// <returns>A careful reset word, or null when this procedure cannot find one.</returns>
         /// <remarks>
         /// <para>
-        /// Pair distances are precomputed in O(|Σ| n²). On a complete synchronizing automaton the constructed word
-        /// has length at most (n³ − n) / 6.
+        /// Pair distances are a breadth-first forest, O(|Σ| n²). The image of every state under each pair word is
+        /// then filled from that forest in O(n³), which is Eppstein's implementation of the loop. On a complete
+        /// synchronizing automaton the constructed word has length at most (n³ − n) / 6. The pair chosen at each
+        /// step is a closest pair; ties keep the least state indices.
         /// </para>
         /// <para>
         /// Reference: D. Eppstein, "Reset sequences for monotonic automata", SIAM Journal on Computing 19(3):500–510,
@@ -245,22 +247,21 @@ namespace UltraDES.Synchronization
         }
 
         /// <summary>
-        /// Cycle reset word in the style of Trahtman's cycle heuristic.
+        /// Trahtman's cycle modification of Eppstein's algorithm.
         /// </summary>
         /// <param name="automaton">The automaton.</param>
         /// <param name="query">Optional state set, alphabet, and enabled-guard.</param>
         /// <returns>A careful reset word, or null when this procedure cannot find one.</returns>
         /// <remarks>
         /// <para>
-        /// A letter that shrinks the image is taken immediately. When every defined letter permutes the image, the
-        /// procedure looks for a short power of one letter followed by a letter that shrinks the rotated image, and
-        /// otherwise falls back to one Eppstein pair merge.
+        /// The pair is chosen exactly as in <see cref="EppsteinResetWord"/>. Instead of appending its merging word
+        /// w once, the method appends the power w^k for the smallest k at which the image size stops decreasing.
+        /// This is not Roman's cycle rule, which keeps one state of the pair fixed.
         /// </para>
         /// <para>
-        /// Reference: A. N. Trahtman, "A package TESTAS for checking some kinds of automata", and the cycle method
-        /// compared in A. Roman, "Synchronizing finite automata with short reset words", Applied Mathematics and
-        /// Computation 209(1):125–136, 2009. doi:10.1016/j.amc.2008.06.019. The published pseudocode was not
-        /// re-read line by line; the rotation step is the cycle idea those comparisons describe.
+        /// Reference: A. N. Trahtman, "An efficient algorithm finds noticeable trends and examples concerning the
+        /// Černý conjecture", arXiv:0709.1197, 2007. The arXiv text is the version cited here; it notes that it
+        /// differs from the MFCS 2006 paper.
         /// </para>
         /// </remarks>
         public static IReadOnlyList<AbstractEvent> CycleResetWord(this DeterministicFiniteAutomaton automaton, ResetQuery query = null)
@@ -269,17 +270,18 @@ namespace UltraDES.Synchronization
         }
 
         /// <summary>
-        /// Pair-merging reset word that always merges the least-index pair still in the image.
+        /// Natarajan's greedy pair-merging reset word (Algorithm 2).
         /// </summary>
         /// <param name="automaton">The automaton.</param>
         /// <param name="query">Optional state set, alphabet, and enabled-guard.</param>
-        /// <returns>A careful reset word, or null when this procedure cannot find one.</returns>
+        /// <returns>A careful reset word, or null when no pair in the current image can be merged.</returns>
         /// <remarks>
         /// <para>
-        /// Eppstein (1990) describes Natarajan's 1986 algorithm as repeated merging of pairs, and improves it by
-        /// always merging a closest pair. This method is that earlier scheme: the pair is the least-index pair
-        /// whose shortest merge word is defined on the current image. It is not a transcription of the FOCS paper,
-        /// which was not available line by line.
+        /// Algorithm 2 picks any two states in the current image and any word that merges them. The paper states
+        /// no pair-selection rule and obtains the merging word by depth-first search, so the word depends on the
+        /// order of the adjacency lists. This method is deterministic: it merges the least-index pair, in the
+        /// indexed state order, by a shortest careful word. The monotonic triple search (Algorithm 2') is not
+        /// implemented; a shortest reset of a monotonic automaton is <see cref="ShortestMonotonicResetWord"/>.
         /// </para>
         /// <para>
         /// Reference: B. K. Natarajan, "An algorithmic approach to the automated design of parts orienters",
@@ -292,42 +294,119 @@ namespace UltraDES.Synchronization
         }
 
         /// <summary>
-        /// SynchroP-style reset word. The potential of a set is the sum of the shortest pair-merge distances inside it.
+        /// SynchroP reset word. At each step the active pair of least cost is merged by its shortest word.
         /// </summary>
         /// <param name="automaton">The automaton.</param>
         /// <param name="query">Optional state set, alphabet, and enabled-guard.</param>
-        /// <returns>A careful reset word, or null when this procedure cannot find one.</returns>
+        /// <param name="cost">
+        /// <see cref="SynchroCost.ImagePotential"/> (the default) or <see cref="SynchroCost.PairwiseDelta"/>.
+        /// </param>
+        /// <returns>A careful reset word, or null when some pair has no merging word.</returns>
         /// <remarks>
         /// <para>
-        /// At each step the letter that most reduces the potential is appended. A letter that reduces neither the
-        /// potential nor the image size is replaced by one Eppstein pair merge, so the loop terminates.
-        /// Ties follow the alphabet order.
+        /// Phase 1 stores a shortest careful merging word of every pair. Letters are tried in alphabet order, so
+        /// among equal-length words the one found first by that search is kept. Phase 2 appends the word of the
+        /// active pair whose cost is strictly smallest. Ties keep the first pair when states are ordered by name,
+        /// which is the numeric order 0, 1, 2, … of Roman's example.
+        /// In SynchroPL the letter L is the length of that merging word, added to the cost. It is not a lookahead.
+        /// Both procedures look exactly one merging word ahead.
         /// </para>
         /// <para>
-        /// Reference: A. Roman, "Synchronizing finite automata with short reset words", Applied Mathematics and
-        /// Computation 209(1):125–136, 2009. doi:10.1016/j.amc.2008.06.019. The article is paywalled and was not
-        /// re-read; this is the sum-of-pairwise-distances heuristic in that style, with the fallback above.
+        /// The default cost is the sum of merge distances over the unordered pairs of the image, from Roman,
+        /// Applied Mathematics and Computation 209(1):125–136, 2009, doi:10.1016/j.amc.2008.06.019, as restated by
+        /// Sarac, Altun, Atam, Karahoda, Kaya, and Yenigun, Expert Systems with Applications 168:114203, 2021,
+        /// doi:10.1016/j.eswa.2020.114203. <see cref="SynchroCost.PairwiseDelta"/> is the 2007 sum of distance
+        /// changes over the pairs that are active before the word is applied; the chosen pair contributes 0
+        /// (Roman, Proceedings of WASET, 2007). On the 5-state example of that paper the two costs disagree.
+        /// The same paper's Table IV prints 0 for the last step; the 2007 formula gives 5 there.
         /// </para>
+        /// <para>Complexity: O(n⁵ + |Σ| n²).</para>
         /// </remarks>
-        public static IReadOnlyList<AbstractEvent> SynchroPResetWord(this DeterministicFiniteAutomaton automaton, ResetQuery query = null)
+        public static IReadOnlyList<AbstractEvent> SynchroPResetWord(
+            this DeterministicFiniteAutomaton automaton,
+            ResetQuery query = null,
+            SynchroCost cost = SynchroCost.ImagePotential)
         {
-            return ResetHeuristics.SynchroP(automaton, query);
+            return SynchroHeuristics.SynchroP(automaton, query, cost);
         }
 
         /// <summary>
-        /// SynchroPL-style reset word: the same potential as <see cref="SynchroPResetWord"/> with a one-letter lookahead.
+        /// SynchroPL reset word: <see cref="SynchroPResetWord"/> with the length of the merging word added to the cost.
         /// </summary>
         /// <param name="automaton">The automaton.</param>
         /// <param name="query">Optional state set, alphabet, and enabled-guard.</param>
-        /// <returns>A careful reset word, or null when this procedure cannot find one.</returns>
+        /// <param name="cost">
+        /// <see cref="SynchroCost.ImagePotential"/> (the default) or <see cref="SynchroCost.PairwiseDelta"/>.
+        /// </param>
+        /// <returns>A careful reset word, or null when some pair has no merging word.</returns>
         /// <remarks>
-        /// The chosen move is the length-1 or length-2 word of least potential that strictly improves the potential
-        /// or the image size. Otherwise one Eppstein pair merge is used. Same citation and the same caveat as
-        /// <see cref="SynchroPResetWord"/>.
+        /// L is the length reward, not a lookahead. Same phases, tie break, costs, and citations as
+        /// <see cref="SynchroPResetWord"/>. On Roman's 5-state example the default cost returns the word
+        /// abbabbbababba of length 13, and the 2007 cost returns abbababbababba of length 14.
         /// </remarks>
-        public static IReadOnlyList<AbstractEvent> SynchroPLResetWord(this DeterministicFiniteAutomaton automaton, ResetQuery query = null)
+        public static IReadOnlyList<AbstractEvent> SynchroPLResetWord(
+            this DeterministicFiniteAutomaton automaton,
+            ResetQuery query = null,
+            SynchroCost cost = SynchroCost.ImagePotential)
         {
-            return ResetHeuristics.SynchroPL(automaton, query);
+            return SynchroHeuristics.SynchroPL(automaton, query, cost);
+        }
+
+        /// <summary>
+        /// Whether every letter preserves the cyclic order: after adjacent duplicates are removed, the image of the
+        /// order is a subsequence of one rotation of that order.
+        /// </summary>
+        /// <param name="automaton">The automaton. A partial transition makes the result false.</param>
+        /// <param name="cyclicOrder">
+        /// The cyclic order. Null uses the indexed order, which places the initial state first.
+        /// </param>
+        /// <returns>True when the automaton is monotonic on <paramref name="cyclicOrder"/>.</returns>
+        /// <remarks>
+        /// Reference: D. Eppstein, SIAM Journal on Computing 19(3):500–510, 1990, the definition used for Theorem 1.
+        /// </remarks>
+        public static bool IsMonotonic(this DeterministicFiniteAutomaton automaton, IReadOnlyList<AbstractState> cyclicOrder = null)
+        {
+            var indexed = IndexedAutomaton.Create(automaton);
+            var alphabet = new List<int>(indexed.EventCount);
+            for (var i = 0; i < indexed.EventCount; i++)
+                alphabet.Add(i);
+            return MonotonicReset.IsMonotonic(indexed, alphabet, MonotonicReset.CycleOf(indexed, cyclicOrder), null);
+        }
+
+        /// <summary>
+        /// Shortest careful reset of a monotonic automaton, by breadth-first search on cyclic intervals.
+        /// </summary>
+        /// <param name="automaton">The automaton.</param>
+        /// <param name="query">Optional state set, alphabet, and enabled-guard. <see cref="ResetQuery.Into"/> is ignored.</param>
+        /// <param name="cyclicOrder">
+        /// The cyclic order. Null uses the indexed order, which places the initial state first.
+        /// </param>
+        /// <returns>
+        /// A shortest reset word, or null when the automaton is not monotonic on the requested alphabet or no reset exists.
+        /// The length is at most n² − 2n + 1 when a reset exists.
+        /// </returns>
+        /// <remarks>
+        /// Reference: D. Eppstein, SIAM Journal on Computing 19(3):500–510, 1990, Theorem 1. Complexity O(|Σ| n²)
+        /// after the preimage arcs are known.
+        /// </remarks>
+        public static IReadOnlyList<AbstractEvent> ShortestMonotonicResetWord(
+            this DeterministicFiniteAutomaton automaton,
+            ResetQuery query = null,
+            IReadOnlyList<AbstractState> cyclicOrder = null)
+        {
+            var indexed = IndexedAutomaton.Create(automaton);
+            var alphabet = new List<int>();
+            var events = query?.Alphabet == null ? (IEnumerable<AbstractEvent>)indexed.Events : query.Alphabet;
+            foreach (var ev in events)
+                alphabet.Add(indexed.EventIndex(ev));
+            var cycle = MonotonicReset.CycleOf(indexed, cyclicOrder);
+            var start = query?.From == null ? indexed.AllStates().ToList() : indexed.SetOf(query.From).ToList();
+            var word = MonotonicReset.ShortestWord(indexed, alphabet, cycle, start, query?.Enabled);
+            if (word == null) return null;
+            var result = new AbstractEvent[word.Count];
+            for (var i = 0; i < word.Count; i++)
+                result[i] = indexed.Events[word[i]];
+            return result;
         }
 
         private static bool? Decide(DeterministicFiniteAutomaton automaton, ResetQuery query)
