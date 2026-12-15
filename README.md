@@ -1,14 +1,16 @@
 # UltraDES.Synchronization
 
-Biblioteca C# separada da [UltraDES](https://github.com/lacsed/UltraDES) (LACSED, UFMG). Não altera a UltraDES: consome o pacote NuGet **UltraDES 3.0.0** (`netstandard2.1`) e reutiliza `DeterministicFiniteAutomaton`, `State`, `Event`, `Transition`, `Controllability` e a composição paralela.
+Repository: https://github.com/lacsed/UltraDES-Synchronization
 
-Uma transição ausente é indefinida. Uma palavra *careful* só é aplicada a um conjunto quando está definida em todos os estados desse conjunto. A UltraDES não tem observabilidade no evento; a máscara de observação é um conjunto de eventos passado pelo chamador.
+A C# library separate from [UltraDES](https://github.com/lacsed/UltraDES) (LACSED, UFMG). It does not modify UltraDES: it consumes the NuGet package **UltraDES 3.0.0** (`netstandard2.1`) and reuses `DeterministicFiniteAutomaton`, `State`, `Event`, `Transition`, `Controllability`, and parallel composition.
 
-Licença: **GPL-3.0**, a mesma da UltraDES. Veja [LICENSE](LICENSE).
+A missing transition is undefined. A *careful* word is applied to a set only when it is defined at every state of that set. UltraDES has no observability flag on events; the observation mask is a set of events supplied by the caller.
 
-## Compilar e testar
+License: **GPL-3.0**, the same as UltraDES. See [LICENSE](LICENSE).
 
-Requer o SDK .NET 8 (a biblioteca em si é `netstandard2.1`).
+## Build and test
+
+Requires the .NET 8 SDK (the library itself targets `netstandard2.1`).
 
 ```bash
 dotnet build UltraDES.Synchronization.sln
@@ -16,10 +18,10 @@ dotnet test tests/UltraDES.Synchronization.Tests/UltraDES.Synchronization.Tests.
 dotnet run --project benchmarks/UltraDES.Synchronization.Bench
 ```
 
-Para usar noutro projeto:
+To use it from another project:
 
 ```bash
-dotnet add reference caminho/para/src/UltraDES.Synchronization/UltraDES.Synchronization.csproj
+dotnet add reference path/to/src/UltraDES.Synchronization/UltraDES.Synchronization.csproj
 ```
 
 ```csharp
@@ -27,23 +29,23 @@ using UltraDES;
 using UltraDES.Synchronization;
 ```
 
-Os identificadores e a documentação XML estão em inglês. Cada método público cita a fonte e a complexidade.
+Identifiers, XML documentation, and this README are in English. Every public method cites its source and its complexity.
 
-O diretório `reference/tac/` é o código Python que acompanhou o manuscrito da TAC (não é compilado). Os testes dourados comparam palavras, número de nós e as bandeiras de segurança com `reference/tac/results/`.
+The directory `reference/tac/` holds the Python code that accompanied the TAC manuscript (it is not compiled). The golden tests compare words, node counts, and safety flags with `reference/tac/results/`.
 
-## Pesquisa do Lucas
+## Sources
 
-Fontes lidas: o manuscrito da TAC (`Hiding the Initial State`, com `resetopacity.py`), o texto *Enforcing Initial-State Opacity in Multi-Agent Systems Using Synchronizing Automata*, e o artigo da TASE 2022 (arXiv:2008.13062), cuja versão de congresso é o IFAC 2020 *Synchronism recovery of discrete event systems*.
+Sources read: the TAC manuscript (`Hiding the Initial State`, with `resetopacity.py`), the paper *Enforcing Initial-State Opacity in Multi-Agent Systems Using Synchronizing Automata*, and the TASE 2022 article (arXiv:2008.13062), whose conference version is the IFAC 2020 paper *Synchronism recovery of discrete event systems*.
 
-### Opacidade do estado inicial
+### Initial-state opacity
 
-`SynthesizeOpacityReset` é o Algoritmo 1 do manuscrito da TAC. As letras de `forcible` são tentadas na ordem dada; essa ordem escolhe qual palavra mais curta volta quando há várias.
+`SynthesizeOpacityReset` is Algorithm 1 of the TAC manuscript. The letters in `forcible` are tried in the order given; that order selects which shortest word is returned when several exist.
 
-| Objetivo | Método | O que pede |
+| Goal | Method | What it asks for |
 | --- | --- | --- |
-| Γ_INC | `OpacityGoal.Inclusion` | certificado δ(QS, w) ⊆ δ(QNS, w) |
-| Γ_SYN | `OpacityGoal.Synchronization` | \|δ(QS, w) ∪ δ(QNS, w)\| = 1, na busca por pares (o número de nós bate com o Python) |
-| Γ_PUB | `OpacityGoal.Public` | a planta é ISO para as imagens correntes e para a máscara `observable` |
+| Γ_INC | `OpacityGoal.Inclusion` | certificate δ(QS, w) ⊆ δ(QNS, w) |
+| Γ_SYN | `OpacityGoal.Synchronization` | \|δ(QS, w) ∪ δ(QNS, w)\| = 1, searched over pairs (the node count matches the Python oracle) |
+| Γ_PUB | `OpacityGoal.Public` | the plant is ISO for the current images and for the mask `observable` |
 
 ```csharp
 var table = ManufacturingCell.IndexingTable(includeGrip: false);
@@ -51,59 +53,59 @@ var secret = new[] { table.States.Single(s => s.ToString() == "2") };
 var others = table.States.Where(s => s.ToString() != "2");
 var move = table.Events.Where(e => e.ToString() is "rot1" or "push1");
 var word = table.SynthesizeOpacityReset(secret, others, move, OpacityGoal.Inclusion);
-// rot1, rot1, rot1, push1 — 47 nós na célula de 240 estados, 4 na mesa
+// rot1, rot1, rot1, push1 — 47 nodes on the 240-state cell, 4 on the table
 ```
 
-Ainda no manuscrito:
+Also from the manuscript:
 
-- `SatisfiesContainment` — o certificado, em O(|w| |Q0|).
-- `IsAdmissible` — a palavra está definida em todo Q0.
-- `IsInitialStateOpaque` — ISO forte: P_o(L(G, QS)) ⊆ P_o(L(G, QNS)).
-- `ForcedPrefix` — o laço G_w. `IsPubliclySafe` e `IsPrivatelySafe` usam esse laço.
-- `ShortestAnonymousWord` — palavra k-anônima mais curta (a margem da estimativa). k = 1 é o certificado.
-- `ModularResetWord` — concatena um reset careful de cada componente nas letras privadas dele. Na célula, `ManufacturingCell.ModularReset` devolve a palavra de comprimento 20 (Černý da mesa, `left³`, `abort`).
-- `MergeWithCerny` — cola C_n à planta. `AutomatonFamilies.CernyWord` tem comprimento (n − 1)² e leva todo estado ao estado nominal. As transições antigas ficam iguais.
-- `PrefixOutputInsertion` — prefixo só no canal de saída (a comparação com Ji, Yin e Lafortune). Não é publicamente seguro se a planta já não for ISO.
-- `SupervisedPrefix` — executa w na planta e depois S ‖ G a partir do estado inicial do supervisor (corolário de operação supervisionada).
-- `MinimumInitialEstimate` — estimador do estudo de caso (tamanho mínimo da estimativa e quantos nós o estimador tem).
-- `ManufacturingCell.Create()` — a célula da seção VII: 240 estados, 1605 transições, |Q0| = 40, |QS| = 8. `abort` é o único não observável. Os comandos forcíveis e também `grip`, `drop` e `take` estão marcados como controláveis; `scan`, `finish`, `fail` e `repair` como não controláveis. Essa partição não existe no Python; é a forma de preencher `Controllability`.
+- `SatisfiesContainment` — the certificate, in O(|w| |Q0|).
+- `IsAdmissible` — the word is defined on all of Q0.
+- `IsInitialStateOpaque` — strong ISO: P_o(L(G, QS)) ⊆ P_o(L(G, QNS)).
+- `ForcedPrefix` — the loop G_w. `IsPubliclySafe` and `IsPrivatelySafe` use that loop.
+- `ShortestAnonymousWord` — shortest k-anonymous word (the margin of the estimate). k = 1 is the certificate.
+- `ModularResetWord` — concatenates a careful reset of each component on that component's private letters. On the cell, `ManufacturingCell.ModularReset` returns the word of length 20 (the table's Černý word, `left³`, `abort`).
+- `MergeWithCerny` — attaches C_n to the plant. `AutomatonFamilies.CernyWord` has length (n − 1)² and takes every state to the nominal state. The old transitions are unchanged.
+- `PrefixOutputInsertion` — a prefix on the output channel only (the comparison with Ji, Yin, and Lafortune). It is not publicly safe when the plant is already not ISO.
+- `SupervisedPrefix` — runs w on the plant and then S ‖ G from the supervisor's initial state (the corollary on supervised operation).
+- `MinimumInitialEstimate` — the case-study estimator (the minimum estimate size and how many nodes the estimator has).
+- `ManufacturingCell.Create()` — the cell of Section VII: 240 states, 1605 transitions, |Q0| = 40, |QS| = 8. `abort` is the only unobservable event. The forcible commands, and also `grip`, `drop`, and `take`, are marked controllable; `scan`, `finish`, `fail`, and `repair` are marked uncontrollable. That partition is not in the Python code; it is how `Controllability` is filled in.
 
-A busca exata de um reset qualquer, com menos nós que Γ_SYN, é `ShortestResetWord` (subconjuntos, não pares).
+The exact search for an arbitrary reset, which stores fewer nodes than Γ_SYN, is `ShortestResetWord` (subsets, not pairs).
 
-### Recuperação e sincronização com o estado inicial
+### Recovery and synchronization to the initial state
 
-Alves e Pena, IEEE TASE 19(1):486–496, 2022 (doi:10.1109/TASE.2020.3041207):
+Alves and Pena, IEEE TASE 19(1):486–496, 2022 (doi:10.1109/TASE.2020.3041207):
 
 ```csharp
 var recovery = new Event("r", Controllability.Uncontrollable);
-var resetting = plant.WithRecoveryEvent(recovery);          // IV-D1: todo estado vai ao inicial
-resetting.ShortestResetToInitialState();                    // Definição 4
-resetting.IsRecoveryPermutationReset(new[] { recovery }, new[] { recovery }); // Definição 5
-resetting.IsNonblockingIgnoringEvents(new[] { recovery });  // Definição 6
+var resetting = plant.WithRecoveryEvent(recovery);          // IV-D1: every state goes to the initial state
+resetting.ShortestResetToInitialState();                    // Definition 4
+resetting.IsRecoveryPermutationReset(new[] { recovery }, new[] { recovery }); // Definition 5
+resetting.IsNonblockingIgnoringEvents(new[] { recovery });  // Definition 6
 ```
 
-A Definição 7 (controlabilidade com Σ_u ∪ Σ_r) é o `IsControllable` da UltraDES, desde que o evento de recuperação seja não controlável. `SynchronousProduct.Compose` materializa o produto síncrono inteiro, incluindo pares inalcançáveis a partir do estado nominal: é o produto em que uma falha pode ter dessincronizado planta e supervisor.
+Definition 7 (controllability with Σ_u ∪ Σ_r) is UltraDES's `IsControllable`, provided the recovery event is uncontrollable. `SynchronousProduct.Compose` materializes the whole synchronous product, including pairs unreachable from the nominal state: that is the product in which a fault may have desynchronized the plant and the supervisor.
 
-## Algoritmos clássicos
+## Classical algorithms
 
-| Método | O que faz | Complexidade |
+| Method | What it does | Complexity |
 | --- | --- | --- |
-| `IsSynchronizing` | existe palavra careful de reset. Se o autômato é completo nas letras pedidas, usa o autômato de pares | O(\|Σ\| n²) no caso completo; conjunto das partes se for parcial |
-| `IsPairSynchronizable` | todo par tem uma palavra que o funde. Necessário sempre; suficiente quando as letras são totais | O(\|Σ\| n²) |
-| `ShortestResetWord` / `ResetThreshold` | palavra careful mais curta, por BFS no conjunto das partes, com orçamento de nós | O(\|Σ\| 2ⁿ), cortado por `ResetQuery.NodeBudget` |
-| `Image`, `Rank` | imagem e \|δ(Q, w)\|. Reset tem posto 1 | O(\|w\| n) |
-| `EppsteinResetWord` | funde sempre o par mais próximo (Eppstein, SIAM J. Comput. 1990). No caso completo e sincronizável o comprimento é no máximo (n³ − n) / 6 | O(\|Σ\| n²) mais as fusões |
-| `GreedyResetWord` | letra que mais encolhe a imagem; se nenhuma encolhe, um passo de Eppstein | |
-| `CycleResetWord` | no estilo do ciclo de Trahtman: se toda letra permuta a imagem, procura uma potência seguida de uma letra que encolhe | |
-| `NatarajanResetWord` | funde o par de menor índice. É o esquema anterior ao de Eppstein, não uma transcrição linha a linha do FOCS 1986 | |
-| `SynchroPResetWord`, `SynchroPLResetWord` | potencial = soma das distâncias de fusão dos pares; PL olha uma letra à frente (estilo Roman, AMC 2009) | |
-| `ResetQuery.From` | sincronização de um subconjunto | |
-| `ResetQuery.Into` com `Singleton` | reset para um estado nomeado, ou só entrada no subconjunto se `Singleton` for falso | |
-| `ResetQuery.Enabled` | evento desabilitado pelo supervisor conta como transição indefinida | |
-| `AutomatonFamilies.Cerny` | C_n, limiar (n − 1)² (Černý, 1964) | |
-| `AutomatonFamilies.Wielandt` | W_n, limiar n² − 3n + 3 | |
-| `RandomAutomata.Complete` / `Partial` | geradores com semente, para teste e benchmark | |
-| `ObservationExperiments` | palavra de homing ou de distinção de Moore/Mealy. A máscara de eventos não serve para isso: uma palavra fixa tem a mesma projeção a partir de todo estado. Pode-se usar a marcação como saída de Moore | até nⁿ partições; orçamento padrão 100 000 |
+| `IsSynchronizing` | a careful reset word exists. If the automaton is complete on the requested letters, the pair automaton is used | O(\|Σ\| n²) in the complete case; the power set when it is partial |
+| `IsPairSynchronizable` | every pair has a word that merges it. Necessary in every case; sufficient when the letters are total | O(\|Σ\| n²) |
+| `ShortestResetWord` / `ResetThreshold` | shortest careful word, by BFS on the power set, with a node budget | O(\|Σ\| 2ⁿ), cut off by `ResetQuery.NodeBudget` |
+| `Image`, `Rank` | the image and \|δ(Q, w)\|. A reset has rank 1 | O(\|w\| n) |
+| `EppsteinResetWord` | always merges the closest pair (Eppstein, SIAM J. Comput. 1990). In the complete synchronizing case the length is at most (n³ − n) / 6 | O(\|Σ\| n²) plus the merges |
+| `GreedyResetWord` | the letter that shrinks the image the most; if none shrinks it, one Eppstein step | |
+| `CycleResetWord` | in the style of Trahtman's cycle: if every letter permutes the image, look for a power followed by a letter that shrinks it | |
+| `NatarajanResetWord` | merges the pair of least index. This is the scheme that precedes Eppstein's, not a line-by-line transcription of FOCS 1986 | |
+| `SynchroPResetWord`, `SynchroPLResetWord` | potential = sum of the pairwise merge distances; PL looks one letter ahead (in the style of Roman, AMC 2009) | |
+| `ResetQuery.From` | synchronization of a subset | |
+| `ResetQuery.Into` with `Singleton` | reset to a named state, or merely entry into the subset when `Singleton` is false | |
+| `ResetQuery.Enabled` | an event disabled by the supervisor counts as an undefined transition | |
+| `AutomatonFamilies.Cerny` | C_n, threshold (n − 1)² (Černý, 1964) | |
+| `AutomatonFamilies.Wielandt` | W_n, threshold n² − 3n + 3 | |
+| `RandomAutomata.Complete` / `Partial` | seeded generators, for tests and benchmarks | |
+| `ObservationExperiments` | a homing word or a Moore/Mealy distinguishing word. An event mask does not serve that purpose: a fixed word has the same projection from every state. Marking can be used as a Moore output | up to nⁿ partitions; default budget 100,000 |
 
 ```csharp
 var cerny = AutomatonFamilies.Cerny(4);
@@ -114,81 +116,81 @@ cerny.Rank(AutomatonFamilies.CernyWord(4,
     cerny.Events.Single(e => e.ToString() == "b"))); // 1
 ```
 
-Num autômato parcial, `IsPairSynchronizable` pode ser verdadeiro e `IsSynchronizing` falso: as palavras que fundem os pares não se concatenam numa palavra definida em todos os estados. O lema dos pares está no manuscrito da TAC e vale para autômatos completos.
+On a partial automaton, `IsPairSynchronizable` can be true while `IsSynchronizing` is false: the words that merge the pairs do not concatenate into a word defined at every state. The pair lemma is in the TAC manuscript and holds for complete automata.
 
-## O que os testes cobrem
+## What the tests cover
 
-- Limiar da Černý para n = 2..8, (n − 1)², e da Wielandt para n = 3..8, n² − 3n + 3.
-- As heurísticas devolvem uma palavra que de fato reseta, e não é mais curta que a palavra exata, na Černý (n ≤ 6) e em autômatos completos aleatórios.
-- A BFS exata coincide com a enumeração exaustiva até comprimento 6 em autômatos pequenos, completos e parciais.
-- Estudo de caso da célula de 240 estados: as mesmas palavras, os mesmos números de nós (47, 47, 2789) e as mesmas bandeiras de segurança, contra-exemplos, reset fresco, prefixo de saída e estimador (177 194 nós no reset de comprimento 4; estimativa mínima (2, 1)).
-- Mesa de 5 estados: Γ_INC, Γ_PUB, Γ_SYN e a palavra k-anônima para k = 1..4.
-- `Merge` com C_3 leva todo estado ao nominal e não muda a linguagem antiga.
-- Evento de recuperação e produto de dois eventos de recuperação privados.
-- Homing e distinção de Moore e Mealy.
+- The Černý threshold for n = 2..8, (n − 1)², and the Wielandt threshold for n = 3..8, n² − 3n + 3.
+- The heuristics return a word that does reset, and that word is no shorter than the exact word, on Černý (n ≤ 6) and on random complete automata.
+- The exact BFS agrees with exhaustive enumeration up to length 6 on small complete and partial automata.
+- The 240-state cell case study: the same words, the same node counts (47, 47, 2789), and the same safety flags, counterexamples, fresh reset, output prefix, and estimator (177,194 nodes on the reset of length 4; minimum estimate (2, 1)).
+- The 5-state table: Γ_INC, Γ_PUB, Γ_SYN, and the k-anonymous word for k = 1..4.
+- `Merge` with C_3 takes every state to the nominal state and does not change the old language.
+- A recovery event, and the product of two private recovery events.
+- Moore and Mealy homing and distinguishing.
 
-No benchmark em Release, a célula de 240 estados ficou nesta ordem de grandeza em relação aos tempos gravados em `reference/tac/results/case_study.json` (uma corrida do Python, não uma reexecução):
+In a Release benchmark, the 240-state cell was in this order of magnitude relative to the times recorded in `reference/tac/results/case_study.json` (one recorded Python run, not a fresh rerun):
 
-| Busca | C# | Python (gravado) |
+| Search | C# | Python (recorded) |
 | --- | --- | --- |
-| Γ_INC | 0,003 s | 0,0005 s |
-| Γ_PUB | 0,19 s | 0,24 s |
-| Γ_SYN | 0,011 s | 0,035 s |
-| modular | < 0,001 s | 0,0001 s |
+| Γ_INC | 0.003 s | 0.0005 s |
+| Γ_PUB | 0.19 s | 0.24 s |
+| Γ_SYN | 0.011 s | 0.035 s |
+| modular | < 0.001 s | 0.0001 s |
 
-## Tese (UFMG, 2020)
+## Thesis (UFMG, 2020)
 
-A tese *Aplicação de autômatos sincronizáveis na segurança de sistemas a eventos discretos* está coberta por capítulo. Os números abaixo são os da tese.
+The thesis *Aplicação de autômatos sincronizáveis na segurança de sistemas a eventos discretos* [Application of synchronizing automata to the safety of discrete-event systems] is covered chapter by chapter. The numbers below are those of the thesis.
 
-| Onde | O que a tese define | API |
+| Where | What the thesis defines | API |
 | --- | --- | --- |
-| Def. 3.1.1 | sincronizável em relação ao estado inicial, Syn_q0 | `ShortestResetToInitialState` |
-| Prop. 3, Lema 1 | a composição paralela herda o sincronismo quando as projeções inversas das palavras se encontram | `SynchronizingSupervision.ProductResetToInitialStates` |
-| Teorema 1, Cor. 5 | existe palavra de sincronismo só com eventos não controláveis (e de recuperação) | `ShortestUncontrollableResetToInitialState` |
-| Teorema 2 | o supervisor reduzido continua sincronizável sob a condição de normalidade | `SynchronizingSupervision.Reduce` chama `ReduceSupervisor` da UltraDES e testa a Def. 3.1.1 no resultado. A cobertura de controle em si não foi reimplementada |
-| Teorema 3, Def. 3.6.1 | o mesmo para o supervisor localizado | `LocalizeSupervisor` da UltraDES, e em seguida `ShortestResetToInitialState` em cada resultado |
-| §4.1, Def. 4.2.1 | evento de recuperação; permutação de Σ_r sincroniza | `WithRecoveryEvent`, `IsRecoveryPermutationReset` |
-| Def. 4.2.2 | não-bloqueio ignorando Σ_r | `IsNonblockingIgnoringEvents` |
-| Def. 4.2.3, Cor. 5 | controlabilidade com Σ_nc ∪ Σ_r, e a síntese | `RecoverySupervision.Monolithic`. A UltraDES sintetiza com `nonBlocking: false` (Σ_r já é não controlável) e esta biblioteca poda os estados que só deixam de bloquear por causa de Σ_r |
-| Def. 4.3.1, §4.3 | supervisores locais e não-conflito sem Σ_r | `RecoverySupervision.LocalModular`, `AreNonconflictingIgnoringRecovery` |
-| Def. 5.1.1, Def. 5.2.1 | completar com auto-laços de eventos falsos | `CompleteWithSelfLoops` |
-| Def. 5.1.3–5.1.4, Algoritmo 1 | palavra de ressincronização, com a heurística do match | `ResynchronizationWord` |
-| Def. 5.2.2, Algoritmo 2 | palavra de sincronização para reconfiguração, com o branch-and-bound do tamanho da imagem | `SynchronizationWord` |
+| Def. 3.1.1 | synchronizing with respect to the initial state, Syn_q0 | `ShortestResetToInitialState` |
+| Prop. 3, Lemma 1 | parallel composition inherits synchronism when the inverse projections of the words meet | `SynchronizingSupervision.ProductResetToInitialStates` |
+| Theorem 1, Cor. 5 | a synchronizing word exists that uses only uncontrollable (and recovery) events | `ShortestUncontrollableResetToInitialState` |
+| Theorem 2 | the reduced supervisor remains synchronizing under the normality condition | `SynchronizingSupervision.Reduce` calls UltraDES `ReduceSupervisor` and tests Def. 3.1.1 on the result. The control cover itself was not reimplemented |
+| Theorem 3, Def. 3.6.1 | the same for the localized supervisor | UltraDES `LocalizeSupervisor`, then `ShortestResetToInitialState` on each result |
+| §4.1, Def. 4.2.1 | recovery event; a permutation of Σ_r synchronizes | `WithRecoveryEvent`, `IsRecoveryPermutationReset` |
+| Def. 4.2.2 | nonblocking while ignoring Σ_r | `IsNonblockingIgnoringEvents` |
+| Def. 4.2.3, Cor. 5 | controllability with Σ_nc ∪ Σ_r, and the synthesis | `RecoverySupervision.Monolithic`. UltraDES synthesizes with `nonBlocking: false` (Σ_r is already uncontrollable) and this library trims the states that fail to block only because of Σ_r |
+| Def. 4.3.1, §4.3 | local supervisors and nonconflict without Σ_r | `RecoverySupervision.LocalModular`, `AreNonconflictingIgnoringRecovery` |
+| Def. 5.1.1, Def. 5.2.1 | completion by self-loops of fictitious events | `CompleteWithSelfLoops` |
+| Def. 5.1.3–5.1.4, Algorithm 1 | resynchronization word, with the match heuristic | `ResynchronizationWord` |
+| Def. 5.2.2, Algorithm 2 | synchronization word for reconfiguration, with branch-and-bound on the image size | `SynchronizationWord` |
 
-O estudo de caso do capítulo 6 (o SFM de oito dispositivos) não entra como teste dourado: a tese não publica a palavra nem a contagem de estados desse supervisor. O que ela publica com número fechado foi testado: a Pequena Fábrica Estendida fica com 18 estados, 122 transições e 90 transições de recuperação (Exemplo 4.3); a palavra `b` ressincroniza o par do Exemplo 5.4; no Exemplo 5.8 o Algoritmo 2, com o alfabeto `a, b, c`, devolve `ab`; na Pequena Fábrica do Exemplo 5.9, `b2 b1 a2 b2` leva ao estado inicial.
+The case study of Chapter 6 (the eight-device FMS) is not a golden test: the thesis publishes neither the word nor the state count of that supervisor. What it publishes with a closed number was tested: the Extended Small Factory has 18 states, 122 transitions, and 90 recovery transitions (Example 4.3); the word `b` resynchronizes the pair of Example 5.4; in Example 5.8, Algorithm 2, with alphabet `a, b, c`, returns `ab`; in the Small Factory of Example 5.9, `b2 b1 a2 b2` leads to the initial state.
 
-## CDC 2021 — opacidade fraca
+## CDC 2021 — weak opacity
 
-Dulce-Galindo, Alves, Raffo e Pena, *Enforcing State-Based Opacity using Synchronizing Automata*, CDC 2021, doi:10.1109/CDC45484.2021.9683204.
+Dulce-Galindo, Alves, Raffo, and Pena, *Enforcing State-Based Opacity using Synchronizing Automata*, CDC 2021, doi:10.1109/CDC45484.2021.9683204.
 
-| Onde | API |
+| Where | API |
 | --- | --- |
-| Definição 3 (ISO forte) | `IsInitialStateOpaque` |
-| Definição 5 (ISO fraca) | `IsWeaklyInitialStateOpaque`. A palavra vazia não conta: ela está em toda linguagem gerada |
-| Definição 6 (IFO fraca) | `IsWeaklyInitialAndFinalStateOpaque` |
-| Teorema 1 e Corolário 1.1 | autômato completo, logo sincronizável, é ISO forte. O teste é `IsInitialStateOpaque` num autômato completo |
-| Teorema 2 | `CarefulSynchronizationEnforcesWeakInitialStateOpacity` |
-| Teorema 3 e Corolário 3.1 | `CarefulSynchronizationEnforcesWeakInitialAndFinalStateOpacity` e `IsStronglyConnected` |
-| Seção V | `MultiAgentCommunication`. O anel de cinco agentes com só o evento `b` leva o líder 4 ao agente 2 por `bbb`, e o único estado compatível com o estado final 2 é o 4. O modelo de Černý usa `ws` de comprimento 17 (`ab^4` três vezes, mais um `b`); a pré-imagem do estado 2 é `{0,1,2,3,4}` |
+| Definition 3 (strong ISO) | `IsInitialStateOpaque` |
+| Definition 5 (weak ISO) | `IsWeaklyInitialStateOpaque`. The empty word does not count: it belongs to every generated language |
+| Definition 6 (weak IFO) | `IsWeaklyInitialAndFinalStateOpaque` |
+| Theorem 1 and Corollary 1.1 | a complete automaton, hence a synchronizing one, is strongly ISO. The test is `IsInitialStateOpaque` on a complete automaton |
+| Theorem 2 | `CarefulSynchronizationEnforcesWeakInitialStateOpacity` |
+| Theorem 3 and Corollary 3.1 | `CarefulSynchronizationEnforcesWeakInitialAndFinalStateOpacity` and `IsStronglyConnected` |
+| Section V | `MultiAgentCommunication`. The five-agent ring with only the event `b` takes leader 4 to agent 2 by `bbb`, and the only state compatible with final state 2 is 4. The Černý model uses `ws` of length 17 (`ab^4` three times, plus one `b`); the preimage of state 2 is `{0,1,2,3,4}` |
 
-`StatesLeadingTo` é a execução para trás da Seção V.
+`StatesLeadingTo` is the backward run of Section V.
 
-## ACC 2021 — redução e localização
+## ACC 2021 — reduction and localization
 
-Alves e Pena, *On the Reduction and Localization of Synchronizing Supervisors*, ACC 2021. Os Teoremas 1 e 2 são os Teoremas 2 e 3 da tese. `SynchronizingSupervision.Reduce` e `Localize` chamam o redutor e o localizador da UltraDES e testam a Definição 3.1.1 no resultado. A cobertura de controle não é reconstruída aqui: a UltraDES procura uma congruência, que é a hipótese dos teoremas.
+Alves and Pena, *On the Reduction and Localization of Synchronizing Supervisors*, ACC 2021. Theorems 1 and 2 are Theorems 2 and 3 of the thesis. `SynchronizingSupervision.Reduce` and `Localize` call the UltraDES reducer and localizer and test Definition 3.1.1 on the result. The control cover is not rebuilt here: UltraDES searches for a congruence, which is the hypothesis of the theorems.
 
-A fábrica grande da Seção IV está em `BigFactory`. Com a UltraDES 3.0.0 o supervisor monolítico tem 16 estados e 100 transições, e qualquer permutação de `r1 r2 r3 rB` é uma palavra de reset mais curta (comprimento 4). O redutor devolve 8 estados e 56 transições; os localizadores devolvem 5, 5 e 3 estados com 28, 28 e 15 transições.
+The big factory of Section IV is `BigFactory`. With UltraDES 3.0.0 the monolithic supervisor has 16 states and 100 transitions, and every permutation of `r1 r2 r3 rB` is a shortest reset word (length 4). The reducer returns 8 states and 56 transitions; the localizers return 5, 5, and 3 states with 28, 28, and 15 transitions.
 
-`RemoveGlobalSelfLoops` tira do alfabeto cada evento que é auto-laço em todos os estados. No laço fechado com a planta esse evento nunca desabilita uma transição da planta e nunca muda o estado do supervisor, então planta ‖ S e planta ‖ S' têm as mesmas transições alcançáveis. `AddGlobalSelfLoops` recoloca esses auto-laços. O auto-laço de livro τ não é removido.
+`RemoveGlobalSelfLoops` drops from the alphabet every event that is a self-loop at every state. In the closed loop with the plant that event never disables a plant transition and never changes the supervisor state, so plant ‖ S and plant ‖ S' have the same reachable transitions. `AddGlobalSelfLoops` puts those self-loops back. The bookkeeping self-loop τ is not removed.
 
-Depois da remoção os localizados ficam com 5 estados e 23 transições, 5 e 23, e 3 e 9, que são os números da Figura 5. Os eventos retirados são `r1` no supervisor de M1, `r2` no de M2, e `r3` e `b3` no de M3. Sobre o alfabeto que sobra, `r2 rB` leva o supervisor de M1 ao inicial, `r1 rB` leva o de M2, e `rB` leva o de M3. A Figura 5 atribui `r1 rB` a S_LOC,1 e `r2 rB` a S_LOC,2. Nesta versão da UltraDES o reset que muda de estado é o da outra máquina: `r1` é auto-laço nos cinco estados do supervisor de M1, e `r2` nos cinco do de M2, então a palavra desenhada para essa máquina nem está no alfabeto reduzido. `rB` reseta o supervisor de M3, como na figura.
+After the removal the localized supervisors have 5 states and 23 transitions, 5 and 23, and 3 and 9, which are the numbers of Figure 5. The events removed are `r1` on the supervisor of M1, `r2` on that of M2, and `r3` and `b3` on that of M3. Over the alphabet that remains, `r2 rB` takes the supervisor of M1 to the initial state, `r1 rB` takes that of M2, and `rB` takes that of M3. Figure 5 assigns `r1 rB` to S_LOC,1 and `r2 rB` to S_LOC,2. In this version of UltraDES the reset that changes state is the other machine's: `r1` is a self-loop on all five states of M1's supervisor, and `r2` on all five of M2's, so the word drawn for that machine is not even in the reduced alphabet. `rB` resets the supervisor of M3, as in the figure.
 
-O reduzido, sem `b3` e sem `r3`, fica com 40 transições, não com as 48 do artigo. As duas famílias são oito auto-laços cada, `(q, b3, q)` e `(q, r3, q)` para q de 0 a 7. A Figura 4 desenha `r3` em todo feixe de auto-laço e na palavra `r1 r2 r3 rB`, e não desenha `b3`. As 48 transições publicadas são as 40 mais os oito auto-laços de `r3`: recolocar só `r3` devolve 48 transições, e o laço fechado continua o mesmo. As oito transições `(q, b3, q)` são o que separa as 56 da UltraDES 3.0 das 48 do artigo. Como `r3` também é auto-laço em todo estado, a operação o remove junto com `b3`.
+The reduced supervisor, without `b3` and without `r3`, has 40 transitions, rather than the 48 of the paper. The two families are eight self-loops each, `(q, b3, q)` and `(q, r3, q)` for q from 0 to 7. Figure 4 draws `r3` on every self-loop bundle and in the word `r1 r2 r3 rB`, and it does not draw `b3`. The published 48 transitions are the 40 plus the eight self-loops of `r3`: putting only `r3` back yields 48 transitions, and the closed loop is unchanged. The eight transitions `(q, b3, q)` are what separate the 56 of UltraDES 3.0.0 from the 48 of the paper. Because `r3` is also a self-loop at every state, the operation removes it together with `b3`.
 
-## Ainda não implementado / precisa do Lucas
+## Not yet implemented / open items
 
-- **DEDS 2023**. Não há artigo de sincronização com o Lucas como primeiro autor. *A multi-objective approach for manufacturing systems with multiple production routes* (Alves, Rafael, Batista, Pena) é de rotas de produção e ficou de fora.
-- **SynchroP / SynchroPL** (Roman, 2009): o artigo é pago e não foi relido linha a linha. A implementação é o potencial da soma das distâncias de pares, com desempate pela ordem do alfabeto e um passo de Eppstein quando o passo não muda o conjunto.
-- **Natarajan, FOCS 1986**: não foi relido linha a linha. O método funde o par de menor índice.
-- Palavra de reset robusta a eventos incontroláveis no meio da palavra (trabalho futuro do manuscrito da TAC).
-- O SFM do capítulo 6 da tese, no nível de um teste dourado com a palavra publicada. Os componentes estão só na figura.
+- **DEDS 2023**. No synchronization paper in this line of work was found there. *A multi-objective approach for manufacturing systems with multiple production routes* (Alves, Rafael, Batista, Pena) is about production routes and was left out.
+- **SynchroP / SynchroPL** (Roman, 2009): the paper is paywalled and was not re-read line by line. The implementation is the potential given by the sum of pairwise distances, with ties broken by alphabet order, and an Eppstein step when the step does not change the set.
+- **Natarajan, FOCS 1986**: not re-read line by line. The method merges the pair of least index.
+- A reset word robust to uncontrollable events in the middle of the word (future work of the TAC manuscript).
+- The FMS of Chapter 6 of the thesis, at the level of a golden test with a published word. The components appear only in the figure.

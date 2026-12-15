@@ -1,2 +1,2 @@
-Código Python que acompanhou o manuscrito da TAC sobre opacidade do estado inicial.
-Está aqui como oráculo dos testes dourados (`results/`). A biblioteca C# não compila estes arquivos.
+Python code that accompanied the TAC manuscript on initial-state opacity.
+It is kept here as the oracle for the golden tests (`results/`). The C# library does not compile these files.
