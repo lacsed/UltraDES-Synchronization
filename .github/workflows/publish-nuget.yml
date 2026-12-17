@@ -1,0 +1,39 @@
+name: Publish to NuGet
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write  # Enable GitHub OIDC token issuance for NuGet trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run tests
+        run: dotnet test UltraDES.Synchronization.sln -c Release
+
+      - name: Pack
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "Packaging version $VERSION"
+          dotnet pack src/UltraDES.Synchronization/UltraDES.Synchronization.csproj -c Release -p:Version="$VERSION" -o artifacts
+
+      - name: NuGet login (OIDC -> temporary API key)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: lucasvra
+
+      - name: Push package and symbols to nuget.org
+        run: dotnet nuget push "artifacts/UltraDES.Synchronization.*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
