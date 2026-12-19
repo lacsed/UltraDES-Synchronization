@@ -1,20 +1,21 @@
 using System.Diagnostics;
-using System.Linq;
-using UltraDES.Synchronization;
+using System.Globalization;
 
 namespace UltraDES.Synchronization.Bench
 {
     /// <summary>
-    /// Times the 240-state cell against the Python timings stored with the TAC companion
-    /// (results/case_study.json). The Python numbers are from that run, not a fresh Python execution.
+    /// Compares the 240-state cell with recorded TAC companion timings (results/case_study.json)
+    /// and checks exact and heuristic reset searches on the same Černý automata.
     /// </summary>
     public static class Program
     {
+        /// <summary>Runs the comparisons and returns zero if all searches pass their checks.</summary>
         public static int Main()
         {
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
             var cell = ManufacturingCell.Create();
             var plant = cell.Plant;
-            System.Console.WriteLine("Cell states {0}, transitions {1}, |Q0| {2}", plant.Size, plant.Transitions.Count(), cell.InitialStates.Count);
+            Console.WriteLine("Cell states {0}, transitions {1}, |Q0| {2}", plant.Size, plant.Transitions.Count(), cell.InitialStates.Count);
 
             var rows = new[]
             {
@@ -24,11 +25,11 @@ namespace UltraDES.Synchronization.Bench
                 Time("modular", () => cell.ModularReset(), 0.000142)
             };
 
-            System.Console.WriteLine();
-            System.Console.WriteLine("{0,-10} {1,8} {2,8} {3,12} {4,12}", "search", "length", "nodes", "C# s", "Python s");
+            Console.WriteLine();
+            Console.WriteLine("{0,-10} {1,8} {2,8} {3,12} {4,12}", "search", "length", "nodes", "C# s", "Python s");
             foreach (var row in rows)
             {
-                System.Console.WriteLine(
+                Console.WriteLine(
                     "{0,-10} {1,8} {2,8} {3,12:0.000000} {4,12:0.000000}",
                     row.Name,
                     row.Length,
@@ -37,15 +38,47 @@ namespace UltraDES.Synchronization.Bench
                     row.PythonSeconds);
             }
 
-            var cerny = Stopwatch.StartNew();
-            var threshold = AutomatonFamilies.Cerny(8).ResetThreshold();
-            cerny.Stop();
-            System.Console.WriteLine();
-            System.Console.WriteLine("Cerny n=8 threshold {0} in {1:0.000} s", threshold, cerny.Elapsed.TotalSeconds);
-            return threshold == 49 && rows.All(row => row.Length > 0) ? 0 : 1;
+            Console.WriteLine();
+            Console.WriteLine("Černý reset words (median of 3 runs after warm-up)");
+            Console.WriteLine("{0,3} {1,-20} {2,9} {3,7} {4,5} {5,10}", "n", "search", "threshold", "length", "rank", "C# ms");
+            foreach (var n in new[] { 8, 12, 14 }) CompareResets(n);
+            return rows.All(row => row.Length > 0) ? 0 : 1;
         }
 
-        private static Row Time(string name, System.Func<WordSearchResult> search, double pythonSeconds)
+        private static void CompareResets(int n)
+        {
+            var automaton = AutomatonFamilies.Cerny(n);
+            var threshold = AutomatonFamilies.CernyThreshold(n);
+            Run("Forward BFS", () => automaton.ShortestResetWord(), exact: true);
+            Run("Bidirectional BFS", () => automaton.ShortestResetWordBidirectional(), exact: true);
+            Run("SynchroP", () => automaton.SynchroPResetWord());
+            Run("SynchroPL", () => automaton.SynchroPLResetWord());
+            Run("FastSynchro", () => automaton.FastSynchroResetWord());
+            Run("BeamSearch (64)", () => automaton.BeamSearchResetWord(beamWidth: 64));
+            Run("Natarajan 2′", () => automaton.NatarajanAlgorithm2PrimeResetWord());
+
+            void Run(string name, Func<IReadOnlyList<AbstractEvent>> search, bool exact = false)
+            {
+                search();
+                var samples = new (double Milliseconds, int Length, int Rank)[3];
+                for (var i = 0; i < samples.Length; i++)
+                {
+                    var start = Stopwatch.GetTimestamp();
+                    var word = search();
+                    var elapsed = Stopwatch.GetElapsedTime(start);
+                    var rank = word == null ? 0 : automaton.Rank(word);
+                    if (rank != 1 || word.Count < threshold || (exact && word.Count != threshold))
+                        throw new InvalidOperationException($"{name} failed the reset check for C{n}.");
+                    samples[i] = (elapsed.TotalMilliseconds, word.Count, rank);
+                }
+                Array.Sort(samples);
+                var median = samples[1];
+                Console.WriteLine("{0,3} {1,-20} {2,9} {3,7} {4,5} {5,10:F3}",
+                    n, name, threshold, median.Length, median.Rank, median.Milliseconds);
+            }
+        }
+
+        private static Row Time(string name, Func<WordSearchResult> search, double pythonSeconds)
         {
             search();
             var watch = Stopwatch.StartNew();
