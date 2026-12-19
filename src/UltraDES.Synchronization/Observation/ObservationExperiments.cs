@@ -38,14 +38,17 @@ namespace UltraDES.Synchronization
         /// <param name="automaton">The automaton.</param>
         /// <param name="output">Moore output of a state. Must not be null.</param>
         /// <param name="nodeBudget">Partition budget. Null uses <see cref="DefaultNodeBudget"/>.</param>
+        /// <param name="cancellationToken">Cancels the partition search.</param>
+        /// <remarks>Moore (1956) and Gill (1961), as cited above. BFS visits at most n^n partitions.</remarks>
         /// <returns>The word, an empty list when the initial outputs already separate every state, or null when none exists.</returns>
         public static IReadOnlyList<AbstractEvent> ShortestMooreDistinguishingWord(
             this DeterministicFiniteAutomaton automaton,
             Func<AbstractState, string> output,
-            int? nodeBudget = null)
+            int? nodeBudget = null,
+            CancellationToken cancellationToken = default)
         {
             if (output == null) throw new ArgumentNullException(nameof(output));
-            return Search(automaton, nodeBudget, Mode.MooreDistinguish, output, null);
+            return Search(automaton, nodeBudget, Mode.MooreDistinguish, output, null, cancellationToken);
         }
 
         /// <summary>
@@ -54,14 +57,17 @@ namespace UltraDES.Synchronization
         /// <param name="automaton">The automaton.</param>
         /// <param name="output">Moore output of a state. Must not be null.</param>
         /// <param name="nodeBudget">Partition budget. Null uses <see cref="DefaultNodeBudget"/>.</param>
+        /// <param name="cancellationToken">Cancels the partition search.</param>
+        /// <remarks>Moore (1956) and Gill (1961), as cited above. BFS visits at most n^n partitions.</remarks>
         /// <returns>The word, or null when none exists within the budget.</returns>
         public static IReadOnlyList<AbstractEvent> ShortestMooreHomingWord(
             this DeterministicFiniteAutomaton automaton,
             Func<AbstractState, string> output,
-            int? nodeBudget = null)
+            int? nodeBudget = null,
+            CancellationToken cancellationToken = default)
         {
             if (output == null) throw new ArgumentNullException(nameof(output));
-            return Search(automaton, nodeBudget, Mode.MooreHome, output, null);
+            return Search(automaton, nodeBudget, Mode.MooreHome, output, null, cancellationToken);
         }
 
         /// <summary>
@@ -71,14 +77,17 @@ namespace UltraDES.Synchronization
         /// <param name="automaton">The automaton.</param>
         /// <param name="output">Output of a transition (state, event). Must not be null.</param>
         /// <param name="nodeBudget">Partition budget. Null uses <see cref="DefaultNodeBudget"/>.</param>
+        /// <param name="cancellationToken">Cancels the partition search.</param>
+        /// <remarks>Moore (1956) and Gill (1961), as cited above. BFS visits at most n^n partitions.</remarks>
         /// <returns>The word, or null when none exists.</returns>
         public static IReadOnlyList<AbstractEvent> ShortestMealyDistinguishingWord(
             this DeterministicFiniteAutomaton automaton,
             Func<AbstractState, AbstractEvent, string> output,
-            int? nodeBudget = null)
+            int? nodeBudget = null,
+            CancellationToken cancellationToken = default)
         {
             if (output == null) throw new ArgumentNullException(nameof(output));
-            return Search(automaton, nodeBudget, Mode.MealyDistinguish, null, output);
+            return Search(automaton, nodeBudget, Mode.MealyDistinguish, null, output, cancellationToken);
         }
 
         /// <summary>
@@ -87,14 +96,17 @@ namespace UltraDES.Synchronization
         /// <param name="automaton">The automaton.</param>
         /// <param name="output">Output of a transition (state, event). Must not be null.</param>
         /// <param name="nodeBudget">Partition budget. Null uses <see cref="DefaultNodeBudget"/>.</param>
+        /// <param name="cancellationToken">Cancels the partition search.</param>
+        /// <remarks>Moore (1956) and Gill (1961), as cited above. BFS visits at most n^n partitions.</remarks>
         /// <returns>The word, or null when none exists.</returns>
         public static IReadOnlyList<AbstractEvent> ShortestMealyHomingWord(
             this DeterministicFiniteAutomaton automaton,
             Func<AbstractState, AbstractEvent, string> output,
-            int? nodeBudget = null)
+            int? nodeBudget = null,
+            CancellationToken cancellationToken = default)
         {
             if (output == null) throw new ArgumentNullException(nameof(output));
-            return Search(automaton, nodeBudget, Mode.MealyHome, null, output);
+            return Search(automaton, nodeBudget, Mode.MealyHome, null, output, cancellationToken);
         }
 
         private enum Mode
@@ -110,8 +122,10 @@ namespace UltraDES.Synchronization
             int? nodeBudget,
             Mode mode,
             Func<AbstractState, string> moore,
-            Func<AbstractState, AbstractEvent, string> mealy)
+            Func<AbstractState, AbstractEvent, string> mealy,
+            CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var indexed = IndexedAutomaton.Create(automaton);
             var budget = nodeBudget ?? DefaultNodeBudget;
             var mooreMode = mode == Mode.MooreDistinguish || mode == Mode.MooreHome;
@@ -123,7 +137,8 @@ namespace UltraDES.Synchronization
                     alphabet.Add(i);
             }
 
-            var initial = mooreMode ? MooreBlocks(indexed, moore) : OneBlock(indexed.StateCount);
+            var initial = mooreMode ? MooreBlocks(indexed, moore, cancellationToken) : OneBlock(indexed.StateCount);
+            cancellationToken.ThrowIfCancellationRequested();
             var key = Key(initial);
             if (Done(initial, distinguishing))
                 return Array.Empty<AbstractEvent>();
@@ -135,11 +150,12 @@ namespace UltraDES.Synchronization
 
             while (queue.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var currentKey = queue.Dequeue();
                 var current = blocks[currentKey];
                 foreach (var ev in alphabet)
                 {
-                    if (!TryStep(indexed, current, ev, mooreMode, moore, mealy, out var next)) continue;
+                    if (!TryStep(indexed, current, ev, mooreMode, moore, mealy, cancellationToken, out var next)) continue;
                     var nextKey = Key(next);
                     if (parent.ContainsKey(nextKey)) continue;
                     if (parent.Count >= budget)
@@ -162,6 +178,7 @@ namespace UltraDES.Synchronization
             bool mooreMode,
             Func<AbstractState, string> moore,
             Func<AbstractState, AbstractEvent, string> mealy,
+            CancellationToken cancellationToken,
             out List<List<Member>> next)
         {
             next = new List<List<Member>>();
@@ -175,6 +192,7 @@ namespace UltraDES.Synchronization
                     var symbol = mooreMode
                         ? moore(indexed.States[destination])
                         : mealy(indexed.States[member.Current], indexed.Events[ev]);
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (symbol == null) symbol = string.Empty;
                     if (!split.TryGetValue(symbol, out var list))
                     {
@@ -192,11 +210,12 @@ namespace UltraDES.Synchronization
             return true;
         }
 
-        private static List<List<Member>> MooreBlocks(IndexedAutomaton indexed, Func<AbstractState, string> output)
+        private static List<List<Member>> MooreBlocks(IndexedAutomaton indexed, Func<AbstractState, string> output, CancellationToken cancellationToken)
         {
             var split = new Dictionary<string, List<Member>>();
             for (var i = 0; i < indexed.StateCount; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var symbol = output(indexed.States[i]) ?? string.Empty;
                 if (!split.TryGetValue(symbol, out var list))
                 {

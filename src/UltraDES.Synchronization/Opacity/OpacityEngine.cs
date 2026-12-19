@@ -12,8 +12,10 @@ namespace UltraDES.Synchronization
             IReadOnlyList<AbstractEvent> forcible,
             OpacityGoal goal,
             IEnumerable<AbstractEvent> observable,
-            int? nodeBudget)
+            int? nodeBudget,
+            CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (goal == OpacityGoal.Public && observable == null)
                 throw new ArgumentException("Γ_PUB needs the observation map.", nameof(observable));
 
@@ -31,7 +33,7 @@ namespace UltraDES.Synchronization
                 if (goal == OpacityGoal.Synchronization)
                     return secretImage.UnionCount(nonSecretImage) == 1;
                 if (secretImage.IsSubsetOf(nonSecretImage)) return true;
-                var inclusion = LanguageInclusion.Projected(indexed, secretImage, indexed, nonSecretImage, observable);
+                var inclusion = LanguageInclusion.Projected(indexed, secretImage, indexed, nonSecretImage, observable, cancellationToken);
                 return inclusion.Included;
             }
 
@@ -48,9 +50,11 @@ namespace UltraDES.Synchronization
 
             while (queue.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var node = queue.Dequeue();
                 foreach (var ev in alphabet)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (ev < 0) continue;
                     if (!indexed.TryImage(node.A, ev, null, leftBuilder)) continue;
                     if (!indexed.TryImage(node.B, ev, null, rightBuilder)) continue;
@@ -74,8 +78,10 @@ namespace UltraDES.Synchronization
             IReadOnlyList<AbstractState> nonSecret,
             IReadOnlyList<AbstractEvent> forcible,
             int anonymity,
-            int? nodeBudget)
+            int? nodeBudget,
+            CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (anonymity < 1) throw new ArgumentOutOfRangeException(nameof(anonymity));
             var indexed = IndexedAutomaton.Create(plant);
             var order = new List<AbstractState>(secret.Count + nonSecret.Count);
@@ -90,6 +96,7 @@ namespace UltraDES.Synchronization
             {
                 for (var i = 0; i < secretCount; i++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var companions = 0;
                     for (var j = secretCount; j < image.Length; j++)
                     {
@@ -117,9 +124,11 @@ namespace UltraDES.Synchronization
 
             while (queue.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var node = queue.Dequeue();
                 foreach (var ev in alphabet)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (ev < 0) continue;
                     var nextMap = new int[node.Map.Length];
                     var defined = true;
@@ -253,8 +262,10 @@ namespace UltraDES.Synchronization
             IReadOnlyDictionary<AbstractState, AbstractState> initialOf,
             IReadOnlyList<AbstractState> initials,
             IReadOnlyCollection<AbstractState> secret,
-            IEnumerable<AbstractEvent> observable)
+            IEnumerable<AbstractEvent> observable,
+            CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var indexed = IndexedAutomaton.Create(closedLoop);
             var obs = new HashSet<AbstractEvent>(observable ?? Array.Empty<AbstractEvent>());
             var unobs = new List<int>();
@@ -276,7 +287,7 @@ namespace UltraDES.Synchronization
                 seed.Add((i * indexed.StateCount) + indexed.IndexOf(start));
             }
 
-            var origin = ClosePairs(indexed, seed, unobs);
+            var origin = ClosePairs(indexed, seed, unobs, cancellationToken);
             var seen = new HashSet<IntMap>();
             var stack = new Stack<IntMap>();
             var root = new IntMap(origin);
@@ -287,6 +298,7 @@ namespace UltraDES.Synchronization
 
             while (stack.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var node = stack.Pop();
                 Score(node.Map, indexed.StateCount, secretAt, ref bestTotal, ref bestNonSecret);
                 foreach (var ev in obsIndex)
@@ -301,7 +313,7 @@ namespace UltraDES.Synchronization
                     }
 
                     if (image.Count == 0) continue;
-                    var closed = ClosePairs(indexed, image, unobs);
+                    var closed = ClosePairs(indexed, image, unobs, cancellationToken);
                     var nextNode = new IntMap(closed);
                     if (!seen.Add(nextNode)) continue;
                     stack.Push(nextNode);
@@ -340,7 +352,7 @@ namespace UltraDES.Synchronization
             }
         }
 
-        private static int[] ClosePairs(IndexedAutomaton indexed, List<int> seed, List<int> unobservable)
+        private static int[] ClosePairs(IndexedAutomaton indexed, List<int> seed, List<int> unobservable, CancellationToken cancellationToken)
         {
             var seen = new HashSet<int>();
             var stack = new List<int>(seed);
@@ -348,6 +360,7 @@ namespace UltraDES.Synchronization
                 seen.Add(stack[i]);
             for (var p = 0; p < stack.Count; p++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var code = stack[p];
                 var initial = code / indexed.StateCount;
                 var state = code % indexed.StateCount;

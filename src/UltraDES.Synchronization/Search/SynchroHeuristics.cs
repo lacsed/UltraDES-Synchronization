@@ -33,6 +33,8 @@ namespace UltraDES.Synchronization
             if (!Enum.IsDefined(typeof(SynchroCost), cost))
                 throw new ArgumentOutOfRangeException(nameof(cost));
 
+            var token = query?.CancellationToken ?? default;
+            token.ThrowIfCancellationRequested();
             var indexed = IndexedAutomaton.Create(automaton);
             var enabled = query?.Enabled;
             var alphabet = Alphabet(indexed, query?.Alphabet);
@@ -42,7 +44,7 @@ namespace UltraDES.Synchronization
             if (active.Count <= 1)
                 return Array.Empty<AbstractEvent>();
 
-            var table = MergeTable.Build(indexed, alphabet, enabled);
+            var table = MergeTable.Build(indexed, alphabet, enabled, token);
             if (table == null)
                 return null;
 
@@ -60,21 +62,22 @@ namespace UltraDES.Synchronization
                 {
                     for (var b = a + 1; b < active.Count; b++)
                     {
+                        token.ThrowIfCancellationRequested();
                         var i = active[a];
                         var j = active[b];
                         var candidate = table.Word(i, j);
                         if (candidate == null || candidate.Length == 0)
                             continue;
-                        if (!TryApply(indexed, active, candidate, enabled, builder, out var image))
+                        if (!TryApply(indexed, active, candidate, enabled, builder, token, out var image))
                             continue;
                         long thisCost;
                         switch (cost)
                         {
                             case SynchroCost.PairwiseDelta:
-                                thisCost = table.PairwiseDelta(active, candidate, i, j);
+                                thisCost = table.PairwiseDelta(active, candidate, i, j, token);
                                 break;
                             case SynchroCost.ImagePotential:
-                                thisCost = table.Phi(image);
+                                thisCost = table.Phi(image, token);
                                 break;
                             default:
                                 throw new ArgumentOutOfRangeException(nameof(cost));
@@ -91,7 +94,7 @@ namespace UltraDES.Synchronization
                     }
                 }
 
-                if (!found || !TryApply(indexed, active, bestWord, enabled, builder, out var next) || next.Count >= active.Count)
+                if (!found || !TryApply(indexed, active, bestWord, enabled, builder, token, out var next) || next.Count >= active.Count)
                     return null;
                 word.AddRange(bestWord);
                 SortByName(indexed, next);
@@ -122,12 +125,15 @@ namespace UltraDES.Synchronization
             IReadOnlyList<int> word,
             Func<AbstractState, AbstractEvent, bool> enabled,
             BitSet.Builder builder,
+            CancellationToken token,
             out List<int> image)
         {
             var current = BitSet.FromIndices(indexed.StateCount, states);
             foreach (var ev in word)
             {
-                if (!indexed.TryImage(current, ev, enabled, builder))
+                var defined = indexed.TryImage(current, ev, enabled, builder);
+                token.ThrowIfCancellationRequested();
+                if (!defined)
                 {
                     image = null;
                     return false;
@@ -157,73 +163,93 @@ namespace UltraDES.Synchronization
         {
             private readonly IndexedAutomaton _indexed;
             private readonly int _n;
-            private readonly int[] _distance;
+            private readonly PairGraph _graph;
             private readonly int[][] _word;
 
-            private MergeTable(IndexedAutomaton indexed, int[] distance, int[][] word)
+            private MergeTable(IndexedAutomaton indexed, PairGraph graph, int[][] word)
             {
                 _indexed = indexed;
                 _n = indexed.StateCount;
-                _distance = distance;
+                _graph = graph;
                 _word = word;
             }
 
             public static MergeTable Build(
                 IndexedAutomaton indexed,
                 IReadOnlyList<int> alphabet,
-                Func<AbstractState, AbstractEvent, bool> enabled)
+                Func<AbstractState, AbstractEvent, bool> enabled,
+                CancellationToken token)
             {
                 var n = indexed.StateCount;
-                var distance = new int[n * n];
-                var word = new int[n * n][];
-                for (var i = 0; i < distance.Length; i++)
-                    distance[i] = -1;
-                for (var i = 0; i < n; i++)
-                    distance[(i * n) + i] = 0;
-
+                var graph = PairGraph.Build(indexed, alphabet, enabled, token);
+                var first = new int[n * n];
+                // A reverse BFS determines lengths, but its discovery order need not match
+                // forward BFS. The first distance-decreasing letter gives exactly that tie break.
                 for (var i = 0; i < n; i++)
                 {
                     for (var j = i + 1; j < n; j++)
                     {
-                        var found = Shortest(indexed, alphabet, enabled, i, j);
-                        if (found == null)
-                            return null;
-                        distance[(i * n) + j] = found.Length;
-                        distance[(j * n) + i] = found.Length;
-                        word[(i * n) + j] = found;
-                        word[(j * n) + i] = found;
+                        token.ThrowIfCancellationRequested();
+                        var distance = graph.Distance(i, j);
+                        if (distance < 0) return null;
+                        foreach (var ev in alphabet)
+                        {
+                            if (ev < 0 || !indexed.IsDefined(i, ev, enabled) || !indexed.IsDefined(j, ev, enabled)) continue;
+                            if (graph.Distance(indexed.Delta(i, ev), indexed.Delta(j, ev)) != distance - 1) continue;
+                            first[i * n + j] = first[j * n + i] = ev;
+                            break;
+                        }
                     }
                 }
 
-                return new MergeTable(indexed, distance, word);
+                var word = new int[n * n][];
+                Parallel.For(0, word.Length, new ParallelOptions { CancellationToken = token }, pair =>
+                {
+                    var i = pair / n;
+                    var j = pair % n;
+                    if (i >= j) return;
+                    var letters = new int[graph.Distance(i, j)];
+                    word[pair] = word[j * n + i] = letters;
+                    for (var k = 0; k < letters.Length; k++)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        var ev = first[i * n + j];
+                        letters[k] = ev;
+                        i = indexed.Delta(i, ev);
+                        j = indexed.Delta(j, ev);
+                    }
+                });
+                return new MergeTable(indexed, graph, word);
             }
 
             public int[] Word(int i, int j) => _word[(i * _n) + j];
 
-            public long Phi(IReadOnlyList<int> states)
+            public long Phi(IReadOnlyList<int> states, CancellationToken token)
             {
                 long total = 0;
                 for (var a = 0; a < states.Count; a++)
                 {
+                    token.ThrowIfCancellationRequested();
                     for (var b = a + 1; b < states.Count; b++)
-                        total += _distance[(states[a] * _n) + states[b]];
+                        total += _graph.Distance(states[a], states[b]);
                 }
 
                 return total;
             }
 
-            public long PairwiseDelta(IReadOnlyList<int> states, IReadOnlyList<int> word, int chosenI, int chosenJ)
+            public long PairwiseDelta(IReadOnlyList<int> states, IReadOnlyList<int> word, int chosenI, int chosenJ, CancellationToken token)
             {
                 long total = 0;
                 for (var a = 0; a < states.Count; a++)
                 {
                     for (var b = a + 1; b < states.Count; b++)
                     {
+                        token.ThrowIfCancellationRequested();
                         var i = states[a];
                         var j = states[b];
                         if ((i == chosenI && j == chosenJ) || (i == chosenJ && j == chosenI))
                             continue;
-                        var before = _distance[(i * _n) + j];
+                        var before = _graph.Distance(i, j);
                         var left = i;
                         var right = j;
                         for (var k = 0; k < word.Count; k++)
@@ -232,70 +258,13 @@ namespace UltraDES.Synchronization
                             right = _indexed.Delta(right, word[k]);
                         }
 
-                        var after = left == right ? 0 : _distance[(left * _n) + right];
+                        var after = _graph.Distance(left, right);
                         total += after - before;
                     }
                 }
 
                 return total;
             }
-
-            private static int[] Shortest(
-                IndexedAutomaton indexed,
-                IReadOnlyList<int> alphabet,
-                Func<AbstractState, AbstractEvent, bool> enabled,
-                int originI,
-                int originJ)
-            {
-                var queue = new Queue<int>();
-                var parentKey = new Dictionary<int, int>();
-                var parentLetter = new Dictionary<int, int>();
-                var start = Pack(originI, originJ);
-                queue.Enqueue(start);
-                parentKey[start] = -1;
-
-                while (queue.Count > 0)
-                {
-                    var code = queue.Dequeue();
-                    var left = code >> 16;
-                    var right = code & 0xffff;
-                    foreach (var ev in alphabet)
-                    {
-                        if (ev < 0) continue;
-                        if (!indexed.IsDefined(left, ev, enabled) || !indexed.IsDefined(right, ev, enabled))
-                            continue;
-                        var nextLeft = indexed.Delta(left, ev);
-                        var nextRight = indexed.Delta(right, ev);
-                        if (nextLeft == nextRight)
-                            return Reconstruct(parentKey, parentLetter, code, ev);
-                        var child = Pack(Math.Min(nextLeft, nextRight), Math.Max(nextLeft, nextRight));
-                        if (parentKey.ContainsKey(child))
-                            continue;
-                        parentKey[child] = code;
-                        parentLetter[child] = ev;
-                        queue.Enqueue(child);
-                    }
-                }
-
-                return null;
-            }
-
-            private static int[] Reconstruct(Dictionary<int, int> parentKey, Dictionary<int, int> parentLetter, int at, int last)
-            {
-                var letters = new List<int>();
-                var code = at;
-                while (parentKey[code] != -1)
-                {
-                    letters.Add(parentLetter[code]);
-                    code = parentKey[code];
-                }
-
-                letters.Reverse();
-                letters.Add(last);
-                return letters.ToArray();
-            }
-
-            private static int Pack(int i, int j) => (i << 16) | j;
         }
     }
 }

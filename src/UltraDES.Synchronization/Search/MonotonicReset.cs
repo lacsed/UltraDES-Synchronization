@@ -42,7 +42,8 @@ namespace UltraDES.Synchronization
             IReadOnlyList<int> alphabet,
             IReadOnlyList<int> cycle,
             IReadOnlyList<int> startStates,
-            Func<AbstractState, AbstractEvent, bool> enabled)
+            Func<AbstractState, AbstractEvent, bool> enabled,
+            CancellationToken cancellationToken)
         {
             var n = cycle.Count;
             if (!IsMonotonic(indexed, alphabet, cycle, enabled)) return null;
@@ -68,6 +69,7 @@ namespace UltraDES.Synchronization
 
             while (queue.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var code = queue.Dequeue();
                 var start = code / n;
                 var end = code % n;

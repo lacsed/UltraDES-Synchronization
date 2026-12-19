@@ -48,6 +48,7 @@ namespace UltraDES.Synchronization
         public static bool IsSynchronizing(this DeterministicFiniteAutomaton automaton, ResetQuery query = null)
         {
             var effective = query ?? new ResetQuery();
+            effective.CancellationToken.ThrowIfCancellationRequested();
             var result = Decide(automaton, effective);
             if (result.HasValue) return result.Value;
             var search = ResetSearch.Shortest(automaton, effective);
@@ -69,9 +70,10 @@ namespace UltraDES.Synchronization
         /// </remarks>
         public static bool IsPairSynchronizable(this DeterministicFiniteAutomaton automaton, ResetQuery query = null)
         {
+            query?.CancellationToken.ThrowIfCancellationRequested();
             var indexed = IndexedAutomaton.Create(automaton);
             var alphabet = Alphabet(indexed, query?.Alphabet);
-            var graph = PairGraph.Build(indexed, alphabet, query?.Enabled);
+            var graph = PairGraph.Build(indexed, alphabet, query?.Enabled, query?.CancellationToken ?? default);
             var states = query?.From == null ? indexed.AllStates().ToList() : indexed.SetOf(query.From).ToList();
             for (var i = 0; i < states.Count; i++)
             {
@@ -133,12 +135,16 @@ namespace UltraDES.Synchronization
         /// </summary>
         /// <param name="automaton">The automaton.</param>
         /// <param name="nodeBudget">Optional power-set node budget.</param>
+        /// <param name="cancellationToken">Cancels the power-set search.</param>
         /// <returns>The reset threshold, or null when the automaton is not carefully synchronizing.</returns>
         /// <exception cref="SynchronizationBudgetException">The budget was exceeded.</exception>
         /// <remarks>Complexity: the same power-set search as <see cref="ShortestResetWord"/>.</remarks>
-        public static int? ResetThreshold(this DeterministicFiniteAutomaton automaton, int? nodeBudget = null)
+        public static int? ResetThreshold(
+            this DeterministicFiniteAutomaton automaton,
+            int? nodeBudget = null,
+            CancellationToken cancellationToken = default)
         {
-            var word = automaton.ShortestResetWord(new ResetQuery { NodeBudget = nodeBudget });
+            var word = automaton.ShortestResetWord(new ResetQuery { NodeBudget = nodeBudget, CancellationToken = cancellationToken });
             return word?.Count;
         }
 
@@ -147,18 +153,23 @@ namespace UltraDES.Synchronization
         /// </summary>
         /// <param name="automaton">The automaton.</param>
         /// <param name="nodeBudget">Optional power-set node budget.</param>
+        /// <param name="cancellationToken">Cancels the power-set search.</param>
         /// <returns>The word, or null when no such word exists.</returns>
         /// <remarks>
         /// This is synchronization with respect to the initial state (Alves and Pena, IEEE TASE 2022, Definition 4;
         /// arXiv:2008.13062). Complexity: power-set breadth-first search, O(|Σ| 2^n).
         /// </remarks>
-        public static IReadOnlyList<AbstractEvent> ShortestResetToInitialState(this DeterministicFiniteAutomaton automaton, int? nodeBudget = null)
+        public static IReadOnlyList<AbstractEvent> ShortestResetToInitialState(
+            this DeterministicFiniteAutomaton automaton,
+            int? nodeBudget = null,
+            CancellationToken cancellationToken = default)
         {
             return automaton.ShortestResetWord(new ResetQuery
             {
                 Into = new[] { automaton.InitialState },
                 Singleton = true,
-                NodeBudget = nodeBudget
+                NodeBudget = nodeBudget,
+                CancellationToken = cancellationToken
             });
         }
 
@@ -280,8 +291,9 @@ namespace UltraDES.Synchronization
         /// Algorithm 2 picks any two states in the current image and any word that merges them. The paper states
         /// no pair-selection rule and obtains the merging word by depth-first search, so the word depends on the
         /// order of the adjacency lists. This method is deterministic: it merges the least-index pair, in the
-        /// indexed state order, by a shortest careful word. The monotonic triple search (Algorithm 2') is not
-        /// implemented; a shortest reset of a monotonic automaton is <see cref="ShortestMonotonicResetWord"/>.
+        /// indexed state order, by a shortest careful word. For the monotonic triple search see
+        /// <see cref="NatarajanReset.NatarajanAlgorithm2PrimeResetWord"/>. On complete automata the
+        /// pair construction and at most n merges take O(|Σ| n² + n⁴) time.
         /// </para>
         /// <para>
         /// Reference: B. K. Natarajan, "An algorithmic approach to the automated design of parts orienters",
@@ -320,7 +332,9 @@ namespace UltraDES.Synchronization
         /// (Roman, Proceedings of WASET, 2007). On the 5-state example of that paper the two costs disagree.
         /// The same paper's Table IV prints 0 for the last step; the 2007 formula gives 5 there.
         /// </para>
-        /// <para>Complexity: O(n⁵ + |Σ| n²).</para>
+        /// <para>Phase 1 uses reverse pair distances and parallel, alphabet-ordered reconstruction in
+        /// O(|Σ| n² + n⁴) time. Phase 2 scores O(n³) candidates, each taking O(n L + n²) time for
+        /// image potential or O(n² L) for pairwise delta, where L is the longest pair word.</para>
         /// </remarks>
         public static IReadOnlyList<AbstractEvent> SynchroPResetWord(
             this DeterministicFiniteAutomaton automaton,
@@ -341,7 +355,7 @@ namespace UltraDES.Synchronization
         /// <returns>A careful reset word, or null when some pair has no merging word.</returns>
         /// <remarks>
         /// L is the length reward, not a lookahead. Same phases, tie break, costs, and citations as
-        /// <see cref="SynchroPResetWord"/>. On Roman's 5-state example the default cost returns the word
+        /// <see cref="SynchroPResetWord"/>, including its complexity. On Roman's 5-state example the default cost returns the word
         /// abbabbbababba of length 13, and the 2007 cost returns abbababbababba of length 14.
         /// </remarks>
         public static IReadOnlyList<AbstractEvent> SynchroPLResetWord(
@@ -394,6 +408,7 @@ namespace UltraDES.Synchronization
             ResetQuery query = null,
             IReadOnlyList<AbstractState> cyclicOrder = null)
         {
+            query?.CancellationToken.ThrowIfCancellationRequested();
             var indexed = IndexedAutomaton.Create(automaton);
             var alphabet = new List<int>();
             var events = query?.Alphabet == null ? (IEnumerable<AbstractEvent>)indexed.Events : query.Alphabet;
@@ -401,7 +416,7 @@ namespace UltraDES.Synchronization
                 alphabet.Add(indexed.EventIndex(ev));
             var cycle = MonotonicReset.CycleOf(indexed, cyclicOrder);
             var start = query?.From == null ? indexed.AllStates().ToList() : indexed.SetOf(query.From).ToList();
-            var word = MonotonicReset.ShortestWord(indexed, alphabet, cycle, start, query?.Enabled);
+            var word = MonotonicReset.ShortestWord(indexed, alphabet, cycle, start, query?.Enabled, query?.CancellationToken ?? default);
             if (word == null) return null;
             var result = new AbstractEvent[word.Count];
             for (var i = 0; i < word.Count; i++)
@@ -415,7 +430,7 @@ namespace UltraDES.Synchronization
             var indexed = IndexedAutomaton.Create(automaton);
             var alphabet = Alphabet(indexed, query.Alphabet);
             if (!Total(indexed, alphabet, query.Enabled)) return null;
-            var graph = PairGraph.Build(indexed, alphabet, query.Enabled);
+            var graph = PairGraph.Build(indexed, alphabet, query.Enabled, query.CancellationToken);
             var states = query.From == null ? indexed.AllStates().ToList() : indexed.SetOf(query.From).ToList();
             for (var i = 0; i < states.Count; i++)
             {

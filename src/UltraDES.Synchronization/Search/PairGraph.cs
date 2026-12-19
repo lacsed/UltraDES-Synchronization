@@ -28,8 +28,10 @@ namespace UltraDES.Synchronization
         public static PairGraph Build(
             IndexedAutomaton automaton,
             IReadOnlyList<int> alphabet,
-            Func<UltraDES.AbstractState, UltraDES.AbstractEvent, bool> enabled)
+            Func<UltraDES.AbstractState, UltraDES.AbstractEvent, bool> enabled,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var n = automaton.StateCount;
             var distance = new int[n * n];
             var first = new int[n * n];
@@ -49,6 +51,7 @@ namespace UltraDES.Synchronization
             {
                 for (var r = p + 1; r < n; r++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     foreach (var ev in alphabet)
                     {
                         if (ev < 0) continue;
@@ -74,6 +77,7 @@ namespace UltraDES.Synchronization
 
             while (queue.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var code = queue.Dequeue();
                 var a = code / n;
                 var b = code % n;
@@ -81,6 +85,7 @@ namespace UltraDES.Synchronization
                 Relax(reverse, distance, first, queue, n, (b * n) + a, distance[code]);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             return new PairGraph(automaton, enabled, distance, first);
         }
 
@@ -108,7 +113,7 @@ namespace UltraDES.Synchronization
         /// Index (pair · n + state), with pair = i·n + j. A value of -1 means the word is undefined there.
         /// Built in O(n³) from the shortest-path forest, which is the second stage of Eppstein's O(n³ + |Σ| n²) bound.
         /// </summary>
-        public int[] MaterializePairImages()
+        public int[] MaterializePairImages(CancellationToken cancellationToken = default)
         {
             var image = new int[_n * _n * _n];
             for (var i = 0; i < image.Length; i++)
@@ -132,6 +137,7 @@ namespace UltraDES.Synchronization
 
             foreach (var code in pairs)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var i = code / _n;
                 var j = code % _n;
                 var ev = _first[code];
