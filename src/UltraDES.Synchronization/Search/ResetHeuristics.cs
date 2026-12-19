@@ -35,10 +35,12 @@ namespace UltraDES.Synchronization
             if (query != null && query.Into != null)
                 throw new ArgumentException("Reset heuristics do not target a prescribed state. Use ShortestResetWord for ResetQuery.Into.", nameof(query));
 
+            var token = query?.CancellationToken ?? default;
+            token.ThrowIfCancellationRequested();
             var indexed = IndexedAutomaton.Create(automaton);
             var enabled = query?.Enabled;
             var alphabet = Alphabet(indexed, query?.Alphabet);
-            var graph = PairGraph.Build(indexed, alphabet, enabled);
+            var graph = PairGraph.Build(indexed, alphabet, enabled, token);
             var set = query?.From == null ? indexed.AllStates() : indexed.SetOf(query.From);
             if (set.Count <= 1)
                 return Array.Empty<AbstractEvent>();
@@ -47,9 +49,10 @@ namespace UltraDES.Synchronization
             var seen = new HashSet<BitSet> { set };
             var guard = indexed.StateCount * indexed.StateCount + indexed.StateCount + 2;
             var builder = new BitSet.Builder(indexed.StateCount);
-            var pairImages = graph.MaterializePairImages();
+            var pairImages = graph.MaterializePairImages(token);
             while (set.Count > 1)
             {
+                token.ThrowIfCancellationRequested();
                 if (--guard < 0)
                     throw new InvalidOperationException("The reset heuristic did not reduce the image.");
                 List<int> step;
@@ -84,6 +87,7 @@ namespace UltraDES.Synchronization
                         return null;
                 }
 
+                token.ThrowIfCancellationRequested();
                 seen.Add(next);
                 word.AddRange(step);
                 set = next;

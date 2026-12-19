@@ -94,6 +94,15 @@ namespace UltraDES.Synchronization
         /// <c>resetopacity.py</c>.
         /// </summary>
         public int? NodeBudget { get; set; }
+
+        /// <summary>Gets or sets the token that cancels the search. The default is <see cref="CancellationToken.None"/>.</summary>
+        public CancellationToken CancellationToken { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether large power-set frontiers may be expanded in parallel. Enabled by default.
+        /// Searches with an <see cref="Enabled"/> callback expand sequentially. Discovery order is unchanged.
+        /// </summary>
+        public bool ParallelExpansion { get; set; } = true;
     }
 
     /// <summary>

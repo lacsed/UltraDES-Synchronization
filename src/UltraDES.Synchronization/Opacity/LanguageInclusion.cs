@@ -9,8 +9,10 @@ namespace UltraDES.Synchronization
             BitSet leftSeed,
             IndexedAutomaton right,
             BitSet rightSeed,
-            IEnumerable<AbstractEvent> observable)
+            IEnumerable<AbstractEvent> observable,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var obsSet = new HashSet<AbstractEvent>(observable ?? Array.Empty<AbstractEvent>());
             var observations = new List<AbstractEvent>();
             var seen = new HashSet<AbstractEvent>();
@@ -24,7 +26,7 @@ namespace UltraDES.Synchronization
 
             var leftUnobs = Unobservable(left, obsSet);
             var rightUnobs = Unobservable(right, obsSet);
-            var start = new SetPair(Close(left, leftSeed, leftUnobs), Close(right, rightSeed, rightUnobs));
+            var start = new SetPair(Close(left, leftSeed, leftUnobs, cancellationToken), Close(right, rightSeed, rightUnobs, cancellationToken));
             var parent = new Dictionary<SetPair, Parent>();
             parent[start] = Parent.Root;
             var queue = new Queue<SetPair>();
@@ -32,16 +34,18 @@ namespace UltraDES.Synchronization
 
             while (queue.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var node = queue.Dequeue();
                 if (node.A.Count > 0 && node.B.Count == 0)
                     return new InclusionResult(false, Path(parent, node));
 
                 foreach (var ev in observations)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var leftImage = Move(left, node.A, ev);
                     if (leftImage.Count == 0) continue;
                     var rightImage = Move(right, node.B, ev);
-                    var next = new SetPair(Close(left, leftImage, leftUnobs), Close(right, rightImage, rightUnobs));
+                    var next = new SetPair(Close(left, leftImage, leftUnobs, cancellationToken), Close(right, rightImage, rightUnobs, cancellationToken));
                     if (parent.ContainsKey(next)) continue;
                     parent[next] = new Parent(node, ev);
                     queue.Enqueue(next);
@@ -63,7 +67,7 @@ namespace UltraDES.Synchronization
             return list.ToArray();
         }
 
-        private static BitSet Close(IndexedAutomaton automaton, BitSet seed, int[] unobservable)
+        private static BitSet Close(IndexedAutomaton automaton, BitSet seed, int[] unobservable, CancellationToken cancellationToken)
         {
             var seen = new bool[automaton.StateCount];
             var stack = seed.ToList();
@@ -76,6 +80,7 @@ namespace UltraDES.Synchronization
 
             for (var p = 0; p < stack.Count; p++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var state = stack[p];
                 foreach (var ev in unobservable)
                 {

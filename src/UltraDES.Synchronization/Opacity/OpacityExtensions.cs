@@ -19,6 +19,7 @@ namespace UltraDES.Synchronization
         /// <param name="goal">Γ_INC, Γ_SYN, or Γ_PUB.</param>
         /// <param name="observable">Observation map. Required for <see cref="OpacityGoal.Public"/>.</param>
         /// <param name="nodeBudget">Optional cap on stored nodes, matching <c>max_nodes</c>.</param>
+        /// <param name="cancellationToken">Cancels the search, including any nested inclusion tests.</param>
         /// <returns>
         /// The shortest admissible word for that goal, together with the number of stored nodes.
         /// Γ_SYN uses the pair nodes (A, B) of Algorithm 1, not the subset optimization, so the node count
@@ -50,8 +51,10 @@ namespace UltraDES.Synchronization
             IEnumerable<AbstractEvent> forcible,
             OpacityGoal goal,
             IEnumerable<AbstractEvent> observable = null,
-            int? nodeBudget = null)
+            int? nodeBudget = null,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return OpacityEngine.Synthesize(
                 plant,
                 secret.ToList(),
@@ -59,7 +62,8 @@ namespace UltraDES.Synchronization
                 forcible.ToList(),
                 goal,
                 observable,
-                nodeBudget);
+                nodeBudget,
+                cancellationToken);
         }
 
         /// <summary>
@@ -72,6 +76,7 @@ namespace UltraDES.Synchronization
         /// <param name="forcible">Letters, in the order they are tried.</param>
         /// <param name="anonymity">The margin k. Must be at least 1.</param>
         /// <param name="nodeBudget">Optional cap on stored image maps.</param>
+        /// <param name="cancellationToken">Cancels the search, including any nested inclusion tests.</param>
         /// <returns>The shortest k-anonymous word and the number of image maps stored.</returns>
         /// <remarks>
         /// <para>
@@ -91,15 +96,18 @@ namespace UltraDES.Synchronization
             IEnumerable<AbstractState> nonSecret,
             IEnumerable<AbstractEvent> forcible,
             int anonymity,
-            int? nodeBudget = null)
+            int? nodeBudget = null,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return OpacityEngine.Anonymous(
                 plant,
                 secret.ToList(),
                 nonSecret.ToList(),
                 forcible.ToList(),
                 anonymity,
-                nodeBudget);
+                nodeBudget,
+                cancellationToken);
         }
 
         /// <summary>
@@ -111,6 +119,7 @@ namespace UltraDES.Synchronization
         /// <param name="right">Automaton generating the right language.</param>
         /// <param name="rightInitial">Possible initial states of the right language.</param>
         /// <param name="observable">Events the observer sees. Every other event of each automaton is unobservable.</param>
+        /// <param name="cancellationToken">Cancels the search, including any nested inclusion tests.</param>
         /// <returns>The decision and, when the inclusion fails, a shortest offending observation.</returns>
         /// <remarks>
         /// <para>
@@ -125,8 +134,10 @@ namespace UltraDES.Synchronization
             IEnumerable<AbstractState> leftInitial,
             DeterministicFiniteAutomaton right,
             IEnumerable<AbstractState> rightInitial,
-            IEnumerable<AbstractEvent> observable)
+            IEnumerable<AbstractEvent> observable,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var leftIndex = IndexedAutomaton.Create(left);
             var rightIndex = IndexedAutomaton.Create(right);
             return LanguageInclusion.Projected(
@@ -134,7 +145,7 @@ namespace UltraDES.Synchronization
                 leftIndex.SetOf(leftInitial),
                 rightIndex,
                 rightIndex.SetOf(rightInitial),
-                observable);
+                observable, cancellationToken);
         }
 
         /// <summary>
@@ -144,6 +155,7 @@ namespace UltraDES.Synchronization
         /// <param name="secret">Secret initial states.</param>
         /// <param name="nonSecret">Non-secret initial states.</param>
         /// <param name="observable">Events the intruder observes.</param>
+        /// <param name="cancellationToken">Cancels the search, including any nested inclusion tests.</param>
         /// <returns>The inclusion decision and a shortest observation that reveals the secret, if any.</returns>
         /// <remarks>
         /// Reference: Alves, TAC manuscript, the definition of strong initial-state opacity.
@@ -153,9 +165,11 @@ namespace UltraDES.Synchronization
             this DeterministicFiniteAutomaton plant,
             IEnumerable<AbstractState> secret,
             IEnumerable<AbstractState> nonSecret,
-            IEnumerable<AbstractEvent> observable)
+            IEnumerable<AbstractEvent> observable,
+            CancellationToken cancellationToken = default)
         {
-            return ProjectedInclusion(plant, secret, plant, nonSecret, observable);
+            cancellationToken.ThrowIfCancellationRequested();
+            return ProjectedInclusion(plant, secret, plant, nonSecret, observable, cancellationToken);
         }
 
         /// <summary>
@@ -213,18 +227,21 @@ namespace UltraDES.Synchronization
         /// <param name="secret">Secret initials.</param>
         /// <param name="nonSecret">Non-secret initials.</param>
         /// <param name="observable">Events the intruder observes.</param>
+        /// <param name="cancellationToken">Cancels the search, including any nested inclusion tests.</param>
         /// <returns>True when the mechanism is publicly safe.</returns>
         /// <remarks>
         /// Reference: Alves, TAC manuscript, public safety of R_w. The closed loop runs <paramref name="word"/>
-        /// and then behaves as the plant.
+        /// and then behaves as the plant. Complexity: one exponential projected inclusion.
         /// </remarks>
         public static bool IsPubliclySafe(
             this DeterministicFiniteAutomaton plant,
             IReadOnlyList<AbstractEvent> word,
             IEnumerable<AbstractState> secret,
             IEnumerable<AbstractState> nonSecret,
-            IEnumerable<AbstractEvent> observable)
+            IEnumerable<AbstractEvent> observable,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var loop = plant.ForcedPrefix(word);
             var secretList = secret.ToList();
             var nonSecretList = nonSecret.ToList();
@@ -233,7 +250,7 @@ namespace UltraDES.Synchronization
                 secretList.Select(state => loop.InitialOf[state]),
                 loop.Automaton,
                 nonSecretList.Select(state => loop.InitialOf[state]),
-                observable).Included;
+                observable, cancellationToken).Included;
         }
 
         /// <summary>
@@ -245,15 +262,18 @@ namespace UltraDES.Synchronization
         /// <param name="initials">Q0, the initials the intruder considers. Typically QS ∪ QNS.</param>
         /// <param name="nonSecret">Non-secret initials of the original plant.</param>
         /// <param name="observable">Events the intruder observes.</param>
+        /// <param name="cancellationToken">Cancels the search, including any nested inclusion tests.</param>
         /// <returns>True when the mechanism is privately safe.</returns>
-        /// <remarks>Reference: Alves, TAC manuscript, private safety of R_w.</remarks>
+        /// <remarks>Reference: Alves, TAC manuscript, private safety of R_w. Complexity: one exponential projected inclusion.</remarks>
         public static bool IsPrivatelySafe(
             this DeterministicFiniteAutomaton plant,
             IReadOnlyList<AbstractEvent> word,
             IEnumerable<AbstractState> initials,
             IEnumerable<AbstractState> nonSecret,
-            IEnumerable<AbstractEvent> observable)
+            IEnumerable<AbstractEvent> observable,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var loop = plant.ForcedPrefix(word);
             var initialList = initials.ToList();
             return ProjectedInclusion(
@@ -261,7 +281,7 @@ namespace UltraDES.Synchronization
                 initialList.Select(state => loop.InitialOf[state]),
                 plant,
                 nonSecret,
-                observable).Included;
+                observable, cancellationToken).Included;
         }
 
         /// <summary>
@@ -330,6 +350,7 @@ namespace UltraDES.Synchronization
         /// <param name="initials">Initial states the intruder considers.</param>
         /// <param name="secret">Secret members of <paramref name="initials"/>.</param>
         /// <param name="observable">Events the intruder observes.</param>
+        /// <param name="cancellationToken">Cancels the search, including any nested inclusion tests.</param>
         /// <returns>The minimum estimate, its non-secret part, and the number of estimator nodes.</returns>
         /// <remarks>
         /// Reference: Alves, TAC manuscript case study, and the k-anonymity proposition. Complexity is that of the
@@ -340,9 +361,11 @@ namespace UltraDES.Synchronization
             IReadOnlyDictionary<AbstractState, AbstractState> initialOf,
             IEnumerable<AbstractState> initials,
             IEnumerable<AbstractState> secret,
-            IEnumerable<AbstractEvent> observable)
+            IEnumerable<AbstractEvent> observable,
+            CancellationToken cancellationToken = default)
         {
-            return OpacityEngine.MinEstimate(closedLoop, initialOf, initials.ToList(), secret.ToList(), observable);
+            cancellationToken.ThrowIfCancellationRequested();
+            return OpacityEngine.MinEstimate(closedLoop, initialOf, initials.ToList(), secret.ToList(), observable, cancellationToken);
         }
 
         /// <summary>
@@ -385,6 +408,7 @@ namespace UltraDES.Synchronization
         /// Each triple is a component, the states that must be merged (not necessarily every state), and the
         /// private letters that may be used, in search order.
         /// </param>
+        /// <param name="cancellationToken">Cancels the search, including any nested inclusion tests.</param>
         /// <returns>
         /// The concatenation. <see cref="WordSearchResult.Found"/> is false when any component has no careful
         /// reset word. <see cref="WordSearchResult.Nodes"/> sums the subset-search node counts.
@@ -401,8 +425,10 @@ namespace UltraDES.Synchronization
         /// </para>
         /// </remarks>
         public static WordSearchResult ModularResetWord(
-            IEnumerable<(DeterministicFiniteAutomaton Automaton, IEnumerable<AbstractState> States, IEnumerable<AbstractEvent> Alphabet)> components)
+            IEnumerable<(DeterministicFiniteAutomaton Automaton, IEnumerable<AbstractState> States, IEnumerable<AbstractEvent> Alphabet)> components,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var word = new List<AbstractEvent>();
             var nodes = 0;
             foreach (var component in components)
@@ -411,6 +437,7 @@ namespace UltraDES.Synchronization
                 {
                     From = component.States,
                     Alphabet = component.Alphabet,
+                    CancellationToken = cancellationToken,
                     Singleton = true
                 });
                 nodes += result.Nodes;
