@@ -1,32 +1,43 @@
 # UltraDES.Synchronization
 
-Repository: https://github.com/lacsed/UltraDES-Synchronization
+[![NuGet](https://img.shields.io/nuget/v/UltraDES.Synchronization.svg)](https://www.nuget.org/packages/UltraDES.Synchronization)
+[![CI](https://github.com/lacsed/UltraDES-Synchronization/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lacsed/UltraDES-Synchronization/actions/workflows/ci.yml)
 
-A C# library separate from [UltraDES](https://github.com/lacsed/UltraDES) (LACSED, UFMG). It does not modify UltraDES: it consumes the NuGet package **UltraDES 3.0.0** (`netstandard2.1`) and reuses `DeterministicFiniteAutomaton`, `State`, `Event`, `Transition`, `Controllability`, and parallel composition.
+UltraDES.Synchronization is a C# library for finding reset words, checking state-based opacity, and designing recovery supervisors. It works directly with [UltraDES](https://github.com/lacsed/UltraDES) automata and events, without modifying UltraDES.
 
 A missing transition is undefined. A *careful* word is applied to a set only when it is defined at every state of that set. UltraDES has no observability flag on events; the observation mask is a set of events supplied by the caller.
 
-License: **GPL-3.0**, the same as UltraDES. See [LICENSE](LICENSE).
+License: [GPL-3.0-only](https://github.com/lacsed/UltraDES-Synchronization/blob/main/LICENSE).
 
-## Build and test
+## Installation
 
-Requires the .NET 8 SDK (the library itself targets `netstandard2.1`).
-
-```bash
-dotnet build UltraDES.Synchronization.sln
-dotnet test tests/UltraDES.Synchronization.Tests/UltraDES.Synchronization.Tests.csproj
-dotnet run --project benchmarks/UltraDES.Synchronization.Bench
-```
-
-To use it from another project:
+From your project directory, install the [NuGet package](https://www.nuget.org/packages/UltraDES.Synchronization):
 
 ```bash
-dotnet add reference path/to/src/UltraDES.Synchronization/UltraDES.Synchronization.csproj
+dotnet add package UltraDES.Synchronization
 ```
+
+The library targets `netstandard2.1`. Version 0.2.0 brings in UltraDES 3.1.2 as a NuGet dependency. Import both namespaces to use the extension methods:
 
 ```csharp
 using UltraDES;
 using UltraDES.Synchronization;
+```
+
+### Build from source
+
+With the .NET 8 SDK installed, run these commands from the [repository](https://github.com/lacsed/UltraDES-Synchronization) root:
+
+```bash
+dotnet build UltraDES.Synchronization.sln -c Release
+dotnet test UltraDES.Synchronization.sln -c Release --no-build
+dotnet run --project benchmarks/UltraDES.Synchronization.Bench -c Release
+```
+
+To use your local checkout instead of the NuGet package, add a project reference from your application directory:
+
+```bash
+dotnet add reference path/to/src/UltraDES.Synchronization/UltraDES.Synchronization.csproj
 ```
 
 Identifiers, XML documentation, and this README are in English. Every public method cites its source and its complexity.
@@ -144,7 +155,7 @@ In a Release benchmark, the 240-state cell was in this order of magnitude relati
 
 ## Thesis (UFMG, 2020)
 
-The thesis *Aplicação de autômatos sincronizáveis na segurança de sistemas a eventos discretos* [Application of synchronizing automata to the safety of discrete-event systems] is covered chapter by chapter. The numbers below are those of the thesis.
+The thesis *Application of synchronizing automata to the safety of discrete-event systems* (title translated from Portuguese) is covered chapter by chapter. The numbers below are those of the thesis.
 
 | Where | What the thesis defines | API |
 | --- | --- | --- |
@@ -183,13 +194,13 @@ Dulce-Galindo, Alves, Raffo, and Pena, *Enforcing State-Based Opacity using Sync
 
 Alves and Pena, *On the Reduction and Localization of Synchronizing Supervisors*, ACC 2021. Theorems 1 and 2 are Theorems 2 and 3 of the thesis. `SynchronizingSupervision.Reduce` and `Localize` call the UltraDES reducer and localizer and test Definition 3.1.1 on the result. The control cover is not rebuilt here: UltraDES searches for a congruence, which is the hypothesis of the theorems.
 
-The big factory of Section IV is `BigFactory`. With UltraDES 3.0.0 the monolithic supervisor has 16 states and 100 transitions, and every permutation of `r1 r2 r3 rB` is a shortest reset word (length 4). The reducer returns 8 states and 56 transitions; the localizers return 5, 5, and 3 states with 28, 28, and 15 transitions.
+The big factory of Section IV is `BigFactory`. With UltraDES 3.1.2 the monolithic supervisor has 16 states and 100 transitions, and every permutation of `r1 r2 r3 rB` is a shortest reset word (length 4). The reducer returns 8 states and 56 transitions; the localizers return 5, 5, and 3 states with 28, 28, and 15 transitions.
 
 `RemoveGlobalSelfLoops` drops from the alphabet every event that is a self-loop at every state. In the closed loop with the plant that event never disables a plant transition and never changes the supervisor state, so plant ‖ S and plant ‖ S' have the same reachable transitions. `AddGlobalSelfLoops` puts those self-loops back. The bookkeeping self-loop τ is not removed.
 
 After the removal the localized supervisors have 5 states and 23 transitions, 5 and 23, and 3 and 9, which are the numbers of Figure 5. The events removed are `r1` on the supervisor of M1, `r2` on that of M2, and `r3` and `b3` on that of M3. Over the alphabet that remains, `r2 rB` takes the supervisor of M1 to the initial state, `r1 rB` takes that of M2, and `rB` takes that of M3. Figure 5 assigns `r1 rB` to S_LOC,1 and `r2 rB` to S_LOC,2. In this version of UltraDES the reset that changes state is the other machine's: `r1` is a self-loop on all five states of M1's supervisor, and `r2` on all five of M2's, so the word drawn for that machine is not even in the reduced alphabet. `rB` resets the supervisor of M3, as in the figure.
 
-The reduced supervisor, without `b3` and without `r3`, has 40 transitions, rather than the 48 of the paper. The two families are eight self-loops each, `(q, b3, q)` and `(q, r3, q)` for q from 0 to 7. Figure 4 draws `r3` on every self-loop bundle and in the word `r1 r2 r3 rB`, and it does not draw `b3`. The published 48 transitions are the 40 plus the eight self-loops of `r3`: putting only `r3` back yields 48 transitions, and the closed loop is unchanged. The eight transitions `(q, b3, q)` are what separate the 56 of UltraDES 3.0.0 from the 48 of the paper. Because `r3` is also a self-loop at every state, the operation removes it together with `b3`.
+The reduced supervisor, without `b3` and without `r3`, has 40 transitions, rather than the 48 of the paper. The two families are eight self-loops each, `(q, b3, q)` and `(q, r3, q)` for q from 0 to 7. Figure 4 draws `r3` on every self-loop bundle and in the word `r1 r2 r3 rB`, and it does not draw `b3`. The published 48 transitions are the 40 plus the eight self-loops of `r3`: putting only `r3` back yields 48 transitions, and the closed loop is unchanged. The eight transitions `(q, b3, q)` account for the difference between the 56 transitions in UltraDES and the 48 in the paper. Because `r3` is also a self-loop at every state, the operation removes it together with `b3`.
 
 ## Not yet implemented / open items
 

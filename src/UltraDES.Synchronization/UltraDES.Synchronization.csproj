@@ -4,11 +4,11 @@
     <TargetFramework>netstandard2.1</TargetFramework>
     <RootNamespace>UltraDES.Synchronization</RootNamespace>
     <AssemblyName>UltraDES.Synchronization</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <PackageId>UltraDES.Synchronization</PackageId>
     <Authors>Lucas Alves; LACSED/UFMG</Authors>
     <Company>LACSED | UFMG</Company>
-    <Description>Synchronizing automata for UltraDES: careful reset words (Roman, Eppstein, Natarajan, Trahtman), initial-state opacity, and recovery supervision.</Description>
+    <Description>Synchronizing automata for UltraDES: exact and heuristic reset word search, state-based opacity, homing and distinguishing words, and recovery supervision.</Description>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/lacsed/UltraDES-Synchronization</PackageProjectUrl>
     <RepositoryUrl>https://github.com/lacsed/UltraDES-Synchronization</RepositoryUrl>
@@ -24,7 +24,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="UltraDES" Version="3.0.0" />
+    <PackageReference Include="UltraDES" Version="3.1.2" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="8.0.0" PrivateAssets="All" />
   </ItemGroup>
 
