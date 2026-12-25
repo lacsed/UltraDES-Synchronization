@@ -1,3 +1,4 @@
+using System.Numerics;
 #nullable enable
 
 namespace UltraDES.Synchronization.Nfa
@@ -180,6 +181,83 @@ namespace UltraDES.Synchronization.Nfa
             return scale * Math.Sqrt(sum);
         }
 
+
+        private static (BigInteger Mantissa, int Exponent) ToExactDyadic(double value)
+        {
+            if (value == 0.0) return (BigInteger.Zero, 0);
+            var bits = BitConverter.DoubleToInt64Bits(value);
+            var negative = (bits & (1L << 63)) != 0;
+            var rawExp = (int)((bits >> 52) & 0x7FFL);
+            var frac = bits & ((1L << 52) - 1);
+            BigInteger mantissa;
+            int exponent;
+            if (rawExp == 0)
+            {
+                mantissa = frac;
+                exponent = -1074;
+            }
+            else
+            {
+                mantissa = (1L << 52) | frac;
+                exponent = rawExp - 1075;
+            }
+            if (negative) mantissa = -mantissa;
+            return (mantissa, exponent);
+        }
+
+        private static bool IsWithinCenterDistance(double[]? a, double[]? b, double delta, StateMetricKind metric)
+        {
+            if (metric != StateMetricKind.Euclidean && metric != StateMetricKind.LInfinity)
+                throw new ArgumentOutOfRangeException(nameof(metric));
+            if (a == null || b == null || a.Length != b.Length)
+                throw new ArgumentException("Geometric distances require cell centers of equal dimension.");
+
+            // Fast path with generous safety margin; fall back to exact IEEE-754 dyadic arithmetic near the boundary.
+            var approx = CenterDistance(a, b, metric);
+            if (double.IsNaN(approx)) return false;
+            var margin = Math.Max(delta, approx) * 1e-12 + 1e-300;
+            if (approx + margin < delta) return true;
+            if (approx - margin > delta) return false;
+
+            // Exact comparison over IEEE-754 finite doubles via common power-of-two scaling.
+            for (var i = 0; i < a.Length; i++)
+                if (double.IsNaN(a[i]) || double.IsNaN(b[i]) || double.IsInfinity(a[i]) || double.IsInfinity(b[i]))
+                    return approx <= delta;
+
+            var (dM, dE) = ToExactDyadic(delta);
+            var minExp = dE;
+            var aDyadic = new (BigInteger M, int E)[a.Length];
+            var bDyadic = new (BigInteger M, int E)[b.Length];
+            for (var i = 0; i < a.Length; i++)
+            {
+                aDyadic[i] = ToExactDyadic(a[i]);
+                bDyadic[i] = ToExactDyadic(b[i]);
+                if (aDyadic[i].E < minExp) minExp = aDyadic[i].E;
+                if (bDyadic[i].E < minExp) minExp = bDyadic[i].E;
+            }
+
+            var scaledDelta = dM << (dE - minExp);
+            if (metric == StateMetricKind.LInfinity)
+            {
+                for (var i = 0; i < a.Length; i++)
+                {
+                    var diff = BigInteger.Abs((aDyadic[i].M << (aDyadic[i].E - minExp)) -
+                                              (bDyadic[i].M << (bDyadic[i].E - minExp)));
+                    if (diff > scaledDelta) return false;
+                }
+                return true;
+            }
+
+            BigInteger sumSq = BigInteger.Zero;
+            for (var i = 0; i < a.Length; i++)
+            {
+                var diff = (aDyadic[i].M << (aDyadic[i].E - minExp)) -
+                           (bDyadic[i].M << (bDyadic[i].E - minExp));
+                sumSq += diff * diff;
+            }
+            return sumSq <= scaledDelta * scaledDelta;
+        }
+
         private sealed class Observer
         {
             private readonly IndexedNfa _nfa;
@@ -232,16 +310,26 @@ namespace UltraDES.Synchronization.Nfa
             private BitSet[] BuildNeighborhoods(List<int> states, StateMetricKind metric,
                 Func<NfaStateInfo, NfaStateInfo, double>? distance)
             {
-                // CellCenter returns a defensive copy. Read it once per state, not per pair.
+                var masks = new BitSet[_nfa.StateCount];
+                var builder = new BitSet.Builder(_nfa.StateCount);
+                // CellCenter returns a defensive copy. Read it once per state, not per pair, and use exact boundary checks.
                 if (distance == null && metric != StateMetricKind.DiscreteObservation)
                 {
                     var centers = new double[]?[_nfa.StateCount];
                     foreach (var q in states) centers[q] = _nfa.States[q].CellCenter;
-                    distance = (a, b) => CenterDistance(centers[a.Index], centers[b.Index], metric);
+                    foreach (var q in states)
+                    {
+                        builder.Clear();
+                        foreach (var r in states)
+                        {
+                            _token.ThrowIfCancellationRequested();
+                            if (IsWithinCenterDistance(centers[q], centers[r], _delta, metric)) builder.Add(r);
+                        }
+                        masks[q] = builder.ToSet();
+                    }
+                    return masks;
                 }
                 distance ??= (a, b) => ComputeStateDistance(a, b, metric);
-                var masks = new BitSet[_nfa.StateCount];
-                var builder = new BitSet.Builder(_nfa.StateCount);
                 foreach (var q in states)
                 {
                     builder.Clear();

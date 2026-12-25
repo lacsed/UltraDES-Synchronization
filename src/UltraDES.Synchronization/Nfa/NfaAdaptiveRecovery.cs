@@ -233,6 +233,7 @@ namespace UltraDES.Synchronization.Nfa
             private readonly NfaAdaptiveRecoveryOptions _options;
             private readonly bool _close;
             private readonly bool[]? _intermediate;
+            private readonly bool[]? _canTrapIntermediate;
             internal readonly int[] Actions;
             internal readonly BitSet Start;
             internal readonly bool ValidStart;
@@ -270,12 +271,46 @@ namespace UltraDES.Synchronization.Nfa
                     // Only sources with at least one exit are candidates; deadlocks stay observable.
                     var hasCommand = new bool[nfa.StateCount];
                     _intermediate = new bool[nfa.StateCount];
-                    foreach (var (source, ev, _) in nfa.Transitions())
+                    var uEdges = new List<int>[nfa.StateCount];
+                    for (var i = 0; i < nfa.StateCount; i++) uEdges[i] = new List<int>();
+                    foreach (var (source, ev, target) in nfa.Transitions())
                     {
                         token.ThrowIfCancellationRequested();
                         if (nfa.Events[ev].IsControllable) hasCommand[source] = true;
+                        else uEdges[source].Add(target);
                         _intermediate[source] = !hasCommand[source];
                     }
+
+                    // Detect intermediate states that can remain trapped in intermediate states forever
+                    // (uncontrollable cycles confined to intermediate states, or unable to exit to a stable state).
+                    _canTrapIntermediate = new bool[nfa.StateCount];
+                    var stateColor = new byte[nfa.StateCount]; // 0=unvisited, 1=visiting, 2=safe
+                    bool CanStayInIntermediate(int s)
+                    {
+                        if (!_intermediate[s]) return false;
+                        if (_canTrapIntermediate[s]) return true;
+                        if (stateColor[s] == 2) return false;
+                        if (stateColor[s] == 1) return true; // cycle confined to intermediate states
+                        stateColor[s] = 1;
+                        if (uEdges[s].Count == 0)
+                        {
+                            _canTrapIntermediate[s] = true;
+                            return true;
+                        }
+                        foreach (var nxt in uEdges[s])
+                        {
+                            if (CanStayInIntermediate(nxt))
+                            {
+                                _canTrapIntermediate[s] = true;
+                                stateColor[s] = 0;
+                                return true;
+                            }
+                        }
+                        stateColor[s] = 2;
+                        return false;
+                    }
+                    for (var i = 0; i < nfa.StateCount; i++)
+                        if (_intermediate[i]) CanStayInIntermediate(i);
                 }
             }
 
@@ -294,7 +329,11 @@ namespace UltraDES.Synchronization.Nfa
                 var states = post.ToList();
                 // Safety applies even to states through which nature must immediately pass.
                 if (!IsSafe(states)) return null;
-                if (_intermediate != null) states.RemoveAll(s => _intermediate[s]);
+                if (_intermediate != null)
+                {
+                    if (_canTrapIntermediate != null && states.Exists(s => _canTrapIntermediate[s])) return null;
+                    states.RemoveAll(s => _intermediate[s]);
+                }
                 return states.Count == 0 ? null : Partition(states);
             }
 

@@ -394,10 +394,12 @@ namespace UltraDES.Synchronization.Nfa
             bool IsIntermediate(NfaStateInfo state)
             {
                 if (state.IsUnsafe) return false;
-                if (hasCells && !state.HasCellIndex) return true;
                 var i = state.Index;
-                return hasInput[i] && !hasUncontrollableInput[i] && _outgoing[i].Count != 0 &&
-                    _outgoing[i].Keys.All(e => !Events[e].IsControllable);
+                // Deadlocks and states with controllable exits must be retained even in grid models.
+                if (_outgoing[i].Count == 0 || !_outgoing[i].Keys.All(e => !Events[e].IsControllable))
+                    return false;
+                if (hasCells && !state.HasCellIndex) return true;
+                return hasInput[i] && !hasUncontrollableInput[i];
             }
 
             var retained = States.Where(s => !IsIntermediate(s)).ToArray();
