@@ -3,15 +3,19 @@
 namespace UltraDES.Synchronization.Nfa
 {
     /// <summary>Specifies the required relationship between the images of the starting states.</summary>
+    /// <remarks>
+    /// On complete NFAs the standard conditions form a strict hierarchy: D1 implies D2, and D2 implies D3.
+    /// See Imreh and Steinby, “Directable nondeterministic automata”, Acta Cybernetica 14(1):105–115 (1999).
+    /// </remarks>
     public enum DirectingMode
     {
-        /// <summary>Weak: all images have a common state.</summary>
+        /// <summary>Strong: every start has the same singleton image {c}, unless a target set is specified.</summary>
         D1,
 
         /// <summary>Uniform: all images are equal and nonempty.</summary>
         D2,
 
-        /// <summary>Strong: all images are the same singleton, unless a target set is specified.</summary>
+        /// <summary>Weak: the intersection of all starting-state images is nonempty.</summary>
         D3
     }
 
@@ -40,7 +44,8 @@ namespace UltraDES.Synchronization.Nfa
         /// <summary>Gets or sets the starts, defaulting to initial states or, if none, all safe states.</summary>
         public BitSet? StartStates { get; set; }
 
-        /// <summary>Gets or sets a D3 target replacing the singleton goal. Each image must be a nonempty subset.</summary>
+        /// <summary>Gets or sets a target set for D1 only, replacing the singleton goal.</summary>
+        /// <remarks>Each start must have a nonempty image contained in the target. The images may differ.</remarks>
         public BitSet? TargetStates { get; set; }
     }
 
@@ -84,7 +89,11 @@ namespace UltraDES.Synchronization.Nfa
     public static class NfaDirectingWords
     {
         /// <summary>Finds a shortest directing word, breaking ties by event index.</summary>
-        /// <remarks>Every start must retain a path throughout the word. An empty start set has no witness.</remarks>
+        /// <remarks>
+        /// Every start must retain a path throughout the word. An empty start set has no witness.
+        /// Careful D1 and D1 with total transitions on the reachable states track only the union of images.
+        /// Otherwise the search tracks a separate image for each start.
+        /// </remarks>
         public static NfaDirectingResult ShortestDirectingWord(this IndexedNfa nfa, DirectingMode mode,
             NfaDirectingSearchOptions? options = null, CancellationToken cancellationToken = default)
         {
@@ -134,7 +143,7 @@ namespace UltraDES.Synchronization.Nfa
             }
         }
 
-        /// <summary>Finds a shortest word giving all starting states a common successor.</summary>
+        /// <summary>Finds a shortest word mapping every start to the same singleton or into the specified target set.</summary>
         public static NfaDirectingResult ShortestD1Word(this IndexedNfa nfa, NfaDirectingSearchOptions? options = null,
             CancellationToken cancellationToken = default) => nfa.ShortestDirectingWord(DirectingMode.D1, options, cancellationToken);
 
@@ -142,11 +151,11 @@ namespace UltraDES.Synchronization.Nfa
         public static NfaDirectingResult ShortestD2Word(this IndexedNfa nfa, NfaDirectingSearchOptions? options = null,
             CancellationToken cancellationToken = default) => nfa.ShortestDirectingWord(DirectingMode.D2, options, cancellationToken);
 
-        /// <summary>Finds a shortest reset word or a shortest word into the specified target set.</summary>
+        /// <summary>Finds a shortest word giving all starting states at least one common successor.</summary>
         public static NfaDirectingResult ShortestD3Word(this IndexedNfa nfa, NfaDirectingSearchOptions? options = null,
             CancellationToken cancellationToken = default) => nfa.ShortestDirectingWord(DirectingMode.D3, options, cancellationToken);
 
-        /// <summary>Tests whether a weakly directing word exists within the length limit.</summary>
+        /// <summary>Tests whether a reset or target word exists within the length limit.</summary>
         /// <exception cref="SynchronizationBudgetException">The node budget prevented a decision.</exception>
         public static bool IsD1Directable(this IndexedNfa nfa, NfaDirectingSearchOptions? options = null,
             CancellationToken cancellationToken = default) => Decided(nfa.ShortestD1Word(options, cancellationToken));
@@ -156,7 +165,7 @@ namespace UltraDES.Synchronization.Nfa
         public static bool IsD2Directable(this IndexedNfa nfa, NfaDirectingSearchOptions? options = null,
             CancellationToken cancellationToken = default) => Decided(nfa.ShortestD2Word(options, cancellationToken));
 
-        /// <summary>Tests whether a reset or target word exists within the length limit.</summary>
+        /// <summary>Tests whether a word gives all starts a common successor within the length limit.</summary>
         /// <exception cref="SynchronizationBudgetException">The node budget prevented a decision.</exception>
         public static bool IsD3Directable(this IndexedNfa nfa, NfaDirectingSearchOptions? options = null,
             CancellationToken cancellationToken = default) => Decided(nfa.ShortestD3Word(options, cancellationToken));
@@ -203,22 +212,51 @@ namespace UltraDES.Synchronization.Nfa
                 throw new ArgumentException("Target set capacity must equal the state count.", nameof(options.TargetStates));
         }
 
+        private static bool IsTotalOnReachableStates(IndexedNfa nfa, BitSet starts, IReadOnlyList<int> events,
+            bool useUncontrollableReach, CancellationToken token)
+        {
+            if (starts.Count == nfa.StateCount)
+            {
+                foreach (var ev in events)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!nfa.IsDefinedOnAll(starts, ev)) return false;
+                }
+                return true;
+            }
+
+            // Closure moves can introduce active states but need not themselves be enabled everywhere.
+            var closureEvents = useUncontrollableReach ? nfa.UncontrollableEvents : Array.Empty<int>();
+            var reached = new HashSet<int>(starts.ToList());
+            var pending = new Queue<int>(reached);
+            while (pending.Count != 0)
+            {
+                token.ThrowIfCancellationRequested();
+                var state = pending.Dequeue();
+                foreach (var ev in events)
+                {
+                    var targets = nfa.GetTargets(state, ev);
+                    if (targets.Count == 0) return false;
+                    foreach (var target in targets)
+                        if (reached.Add(target)) pending.Enqueue(target);
+                }
+                foreach (var ev in closureEvents)
+                    foreach (var target in nfa.GetTargets(state, ev))
+                        if (reached.Add(target)) pending.Enqueue(target);
+            }
+            return true;
+        }
+
         private static BitSet[]? InitialImages(IndexedNfa nfa, DirectingMode mode, NfaDirectingSearchOptions options,
-            IEnumerable<int> events, CancellationToken token)
+            IReadOnlyList<int> events, CancellationToken token)
         {
             var starts = options.StartStates ?? (nfa.InitialStates.Count != 0 ? nfa.InitialStates :
                 BitSet.FromIndices(nfa.StateCount, nfa.States.Where(s => !s.IsUnsafe).Select(s => s.Index)));
             if (starts.Count == 0) return null;
 
-            // A union loses no survival information if every possible next step is total.
-            // Otherwise even prefixes using only total letters may need distinct tuples later.
-            bool Total(int ev)
-            {
-                token.ThrowIfCancellationRequested();
-                return nfa.IsDefinedOnAll(nfa.AllStates, ev);
-            }
-
-            if (mode == DirectingMode.D3 && (options.Careful || starts.Count == 1 || events.All(Total)))
+            // A later partial step can lose a start, even when two prefixes have the same union.
+            if (mode == DirectingMode.D1 && (options.Careful || starts.Count == 1 ||
+                IsTotalOnReachableStates(nfa, starts, events, options.UseUncontrollableReach, token)))
             {
                 var initial = options.UseUncontrollableReach ? nfa.UncontrollableReach(starts) : starts;
                 if (options.UseUncontrollableReach && IsUnsafe(nfa, initial, options)) return null;
@@ -266,7 +304,7 @@ namespace UltraDES.Synchronization.Nfa
         private static bool IsGoal(BitSet[] images, DirectingMode mode, NfaDirectingSearchOptions options)
         {
             // All components are nonempty by construction.
-            if (mode == DirectingMode.D1)
+            if (mode == DirectingMode.D3)
             {
                 var smallest = images[0];
                 foreach (var image in images)
@@ -275,7 +313,7 @@ namespace UltraDES.Synchronization.Nfa
                     if (images.All(image => image.Contains(state))) return true;
                 return false;
             }
-            if (mode == DirectingMode.D3)
+            if (mode == DirectingMode.D1)
             {
                 if (options.TargetStates != null) return images.All(image => image.IsSubsetOf(options.TargetStates));
                 if (images[0].Count != 1) return false;

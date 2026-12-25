@@ -217,6 +217,32 @@ if (tree.Found && tree.Verify(machine, Output))
 
 `AdaptiveExperimentResult.Status` distinguishes `Found`, `NotFound` and `BudgetExceeded`. `VisitedNodes` counts stored state sets (`nodeBudget` defaults to 100,000); `NodeCount` counts tree nodes, including leaves, and `Height` counts worst-case inputs. For B ≤ 2ⁿ stored sets and constant-time outputs, expected time and space are O(B(k+1)n²). At height h, `AdaptiveExperimentNode.Evaluate` takes expected O(n(k+1) + h) time including indexing; `Verify` checks all starts in expected O(n(k+h+1)) time.
 
+## Nondeterministic automata (`UltraDES.Synchronization.Nfa`)
+
+`IndexedNfa` stores states and events by integer index and represents state sets with `BitSet`. Use `NfaJsonSerializer.FromJson` or `FromJsonFile` to import a model, `ToJson` to export it, or `dfa.ToIndexedNfa()` to convert an UltraDES DFA. For two-layer models, `ContractTwoLayer()` combines each controllable command and its uncontrollable continuations into one nondeterministic step.
+
+### Directing words
+
+`NfaDirectingWords` finds shortest words by breadth-first search. For a word *w* and start set S₀, compare the sets of possible final states δ(q, w) for all q in S₀:
+
+| Method | Required final images |
+| --- | --- |
+| `ShortestD1Word()` | Every image is the same singleton {c}. |
+| `ShortestD2Word()` | Every image is the same nonempty set. |
+| `ShortestD3Word()` | All images share at least one state c. |
+
+On complete NFAs, **D1 ⇒ D2 ⇒ D3**, and neither implication reverses in general. For D1 only, `TargetStates` replaces the singleton goal: each image must be a nonempty subset of the target, but the images may differ. `VerifyDirectingWord` checks a supplied word without searching.
+
+Set `Careful = true` to require each event to be enabled at every active state. `UseUncontrollableReach` takes the uncontrollable-reach (UR) closure initially and after each event. With *n* = |Q|, careful D1 or D1 with total transitions on the active states explores only unions of images, with `O(|Σ| · 2^n)` subset transitions. D2, D3 and non-careful D1 on partial NFAs may need one image per start, giving `O(|Σ| · (2^n)^|S₀|)` transitions in the worst case.
+
+References: Imreh & Steinby, *Directable nondeterministic automata*, Acta Cybernetica 14(1):105–115 (1999); Ito & Shikishima-Tsuji (2008); Martyugin (2010).
+
+### Adaptive recovery and approximate opacity
+
+`NfaAdaptiveRecovery.SynthesizeRecoveryStrategy` chooses actions based on state observations and minimizes the worst-case number of actions to reach a singleton or target region. It supports UR closure. `VerifyStrategy` independently replays the strategy for every possible observation. The search over belief subsets is exponential in |Q| in the worst case.
+
+`NfaApproximateOpacity` checks approximate initial-state opacity (δ-ISO) and current-state opacity (δ-CSO). `VerifyDeltaIsoEnforcementByWord` checks δ-ISO both after a prescribed word and throughout its execution. Choose `Euclidean`, `LInfinity`, `DiscreteObservation`, or supply a state pseudometric through `CustomDistance`. The observer considers `O(|Q| · 2^|Q| · |Σ|)` state–estimate–event combinations in the worst case. See Yin, Zamani & Liu, IEEE TAC (2021), [doi:10.1109/TAC.2020.2998733](https://doi.org/10.1109/TAC.2020.2998733).
+
 ## What the tests cover
 
 - Forward and bidirectional BFS agree on the Černý threshold for n = 2..9, (n − 1)², and the Wielandt threshold for n = 3..8, n² − 3n + 3. Bidirectional search also solves C₂₀ within 5,000 nodes.

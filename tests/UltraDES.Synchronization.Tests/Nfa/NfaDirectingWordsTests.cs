@@ -18,34 +18,36 @@ namespace UltraDES.Synchronization.Tests.Nfa
 
         /// <summary>The images {p,q} and {q} intersect but remain unequal under every further letter.</summary>
         [Fact]
-        public void CommonStateDoesNotImplyEqualImages()
+        public void D3DoesNotImplyD2OrD1()
         {
             var nfa = Unary((0, 0, 0), (0, 0, 1), (1, 0, 1));
 
-            var result = nfa.ShortestD1Word();
+            var result = nfa.ShortestD3Word();
 
             Assert.True(result.Found);
-            Assert.Equal(DirectingMode.D1, result.Mode);
+            Assert.Equal(DirectingMode.D3, result.Mode);
             Assert.Equal(new[] { 0 }, result.Word);
             Assert.Equal(nfa.AllStates, result.FinalSubset);
-            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D1, result.Word));
+            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D3, result.Word));
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D2, result.Word));
             Assert.False(nfa.IsD2Directable());
-            Assert.False(nfa.IsD3Directable());
+            Assert.False(nfa.IsD1Directable());
         }
 
         /// <summary>Every nonempty word has the same two-element image from each start.</summary>
         [Fact]
-        public void EqualImagesDoNotImplyReset()
+        public void D2ImpliesD3ButNotD1()
         {
             var nfa = Unary((0, 0, 0), (0, 0, 1), (1, 0, 0), (1, 0, 1));
 
             var result = nfa.ShortestD2Word();
 
             Assert.Equal(new[] { "a" }, result.WordNames);
-            Assert.True(nfa.IsD1Directable());
+            Assert.True(nfa.IsD3Directable());
             Assert.True(nfa.VerifyDirectingWord(DirectingMode.D2, result.Word));
-            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D3, result.Word));
-            Assert.Equal(SearchStatus.NotFound, nfa.ShortestD3Word().Status);
+            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D3, result.Word));
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D1, result.Word));
+            Assert.Equal(SearchStatus.NotFound, nfa.ShortestD1Word().Status);
         }
 
         /// <summary>A complete deterministic reset satisfies all three definitions.</summary>
@@ -53,7 +55,7 @@ namespace UltraDES.Synchronization.Tests.Nfa
         [InlineData(DirectingMode.D1)]
         [InlineData(DirectingMode.D2)]
         [InlineData(DirectingMode.D3)]
-        public void ResetIsShortestForEveryMode(DirectingMode mode)
+        public void D1ResetIsShortestForEveryMode(DirectingMode mode)
         {
             var nfa = Unary((0, 0, 1), (1, 0, 1));
 
@@ -66,7 +68,7 @@ namespace UltraDES.Synchronization.Tests.Nfa
             Assert.False(nfa.VerifyDirectingWord(mode, Array.Empty<int>()));
         }
 
-        /// <summary>A permutation never merges starts, and empty images cannot witness equality.</summary>
+        /// <summary>A permutation cannot direct in any mode, and empty images cannot witness D2.</summary>
         [Fact]
         public void DisjointOrDeadImagesNeverDirect()
         {
@@ -78,6 +80,15 @@ namespace UltraDES.Synchronization.Tests.Nfa
             Assert.False(swap.IsD3Directable());
             Assert.False(dead.IsD2Directable());
             Assert.False(dead.VerifyDirectingWord(DirectingMode.D2, new[] { 0 }));
+
+            // An unreachable dead state must not force D1 to track both permutations of the starts.
+            var restricted = new IndexedNfa("restricted swap",
+                swap.States.Append(new NfaStateInfo(2, "unreachable")), swap.Events, new[] { (0, 0, 1), (1, 0, 0) });
+            var options = new NfaDirectingSearchOptions
+            {
+                StartStates = BitSet.FromIndices(3, new[] { 0, 1 }), NodeBudget = 1
+            };
+            Assert.Equal(SearchStatus.NotFound, restricted.ShortestD1Word(options).Status);
         }
 
         /// <summary>Branching preserves the union but allows both starts to survive the partial letter.</summary>
@@ -85,16 +96,16 @@ namespace UltraDES.Synchronization.Tests.Nfa
         public void PartialResetNeedsDistinctTuplesWithTheSameUnion()
         {
             var nfa = BranchAndDrop();
-            var careful = new NfaDirectingSearchOptions { Careful = true };
+            var careful = new NfaDirectingSearchOptions { Careful = true, NodeBudget = 1 };
 
-            var result = nfa.ShortestD3Word();
+            var result = nfa.ShortestD1Word();
 
-            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D3, new[] { 1 }));
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D1, new[] { 1 }));
             Assert.Equal(new[] { 0, 1 }, result.Word);
             Assert.Equal(new[] { "branch", "drop" }, result.WordNames);
-            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D3, result.Word));
-            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D3, result.Word, careful));
-            Assert.Equal(SearchStatus.NotFound, nfa.ShortestD3Word(careful).Status);
+            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D1, result.Word));
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D1, result.Word, careful));
+            Assert.Equal(SearchStatus.NotFound, nfa.ShortestD1Word(careful).Status);
         }
 
         /// <summary>The target relaxes the singleton requirement but cannot excuse a lost start.</summary>
@@ -106,13 +117,15 @@ namespace UltraDES.Synchronization.Tests.Nfa
                 new[] { (0, 0, 2), (0, 1, 2), (1, 1, 3) });
             var options = new NfaDirectingSearchOptions { TargetStates = BitSet.FromIndices(4, new[] { 2, 3 }) };
 
-            var result = nfa.ShortestD3Word(options);
+            var result = nfa.ShortestD1Word(options);
 
             Assert.Equal(new[] { 1 }, result.Word);
             Assert.Equal(options.TargetStates, result.FinalSubset);
-            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D3, new[] { 0 }, options));
-            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D3, result.Word, options));
-            Assert.False(nfa.IsD3Directable());
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D1, new[] { 0 }, options));
+            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D1, result.Word, options));
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D2, result.Word, options));
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D3, result.Word, options));
+            Assert.False(nfa.IsD1Directable());
         }
 
         /// <summary>An unsafe branch invalidates the entire step even if a safe common state exists.</summary>
@@ -125,12 +138,12 @@ namespace UltraDES.Synchronization.Tests.Nfa
             }, new[] { new NfaEventInfo(0, "risk") }, new[] { (0, 0, 0), (0, 0, 2), (1, 0, 0) });
             var allow = new NfaDirectingSearchOptions { AvoidUnsafe = false };
 
-            var result = nfa.ShortestD1Word(allow);
+            var result = nfa.ShortestD3Word(allow);
 
             Assert.Equal(new[] { 0, 2 }, result.FinalSubset.ToList());
-            Assert.False(nfa.IsD1Directable());
-            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D1, result.Word));
-            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D1, result.Word, allow));
+            Assert.False(nfa.IsD3Directable());
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D3, result.Word));
+            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D3, result.Word, allow));
         }
 
         /// <summary>Safe commands agree after projecting the reflexive closure onto the retained layer.</summary>
@@ -153,22 +166,22 @@ namespace UltraDES.Synchronization.Tests.Nfa
                 ControllableEventsOnly = true, UseUncontrollableReach = true, Careful = true
             };
 
-            var weak = nfa.ShortestD1Word(commands);
-            var reset = contracted.ShortestD3Word(new NfaDirectingSearchOptions { Careful = true });
+            var weak = nfa.ShortestD3Word(commands);
+            var reset = contracted.ShortestD1Word(new NfaDirectingSearchOptions { Careful = true });
 
             Assert.Equal(new[] { "safe" }, weak.WordNames);
             Assert.Equal(reset.WordNames, weak.WordNames);
             Assert.Equal(new[] { 0, 5, 6 }, weak.FinalSubset.ToList());
             Assert.Equal(reset.FinalSubset.ToList(), weak.FinalSubset.ToList().Where(i => i < contracted.StateCount));
             // Reflexive closure retains both intermediate states; contraction does not.
-            Assert.False(nfa.IsD3Directable(commands));
+            Assert.False(nfa.IsD1Directable(commands));
             commands.TargetStates = BitSet.FromIndices(7, new[] { 0, 5, 6 });
-            Assert.Equal(reset.WordNames, nfa.ShortestD3Word(commands).WordNames);
+            Assert.Equal(reset.WordNames, nfa.ShortestD1Word(commands).WordNames);
             commands.AvoidUnsafe = false;
-            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D1, new[] { 1 }, commands));
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D3, new[] { 1 }, commands));
             commands.Careful = false;
-            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D1, new[] { 1 }, commands));
-            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D1, new[] { 3, 0 }, commands));
+            Assert.True(nfa.VerifyDirectingWord(DirectingMode.D3, new[] { 1 }, commands));
+            Assert.False(nfa.VerifyDirectingWord(DirectingMode.D3, new[] { 3, 0 }, commands));
         }
 
         /// <summary>Initial closure acts on each start separately and may already give a common successor.</summary>
@@ -182,15 +195,15 @@ namespace UltraDES.Synchronization.Tests.Nfa
                 UseUncontrollableReach = true, ControllableEventsOnly = true, MaxLength = 0
             };
 
-            var result = nfa.ShortestD1Word(options);
+            var result = nfa.ShortestD3Word(options);
 
             Assert.True(result.Found);
             Assert.Empty(result.Word);
             Assert.Equal(nfa.AllStates, result.FinalSubset);
             Assert.False(nfa.IsD2Directable(options));
-            Assert.False(nfa.IsD3Directable(options));
-            options.UseUncontrollableReach = false;
             Assert.False(nfa.IsD1Directable(options));
+            options.UseUncontrollableReach = false;
+            Assert.False(nfa.IsD3Directable(options));
         }
 
         /// <summary>An explicit singleton overrides the default starts; no starts cannot give a witness.</summary>
@@ -200,14 +213,14 @@ namespace UltraDES.Synchronization.Tests.Nfa
             var nfa = Unary();
             var options = new NfaDirectingSearchOptions { StartStates = BitSet.FromIndices(2, new[] { 1 }) };
 
-            var result = nfa.ShortestD3Word(options);
+            var result = nfa.ShortestD1Word(options);
 
             Assert.True(result.Found);
             Assert.Empty(result.Word);
             Assert.Equal(options.StartStates, result.FinalSubset);
             Assert.Equal(1, result.ExploredNodes);
             options.StartStates = BitSet.FromIndices(2, Array.Empty<int>());
-            Assert.False(nfa.IsD3Directable(options));
+            Assert.False(nfa.IsD1Directable(options));
         }
 
         /// <summary>The length bound is inclusive and the node budget counts the root and the goal.</summary>
@@ -217,18 +230,18 @@ namespace UltraDES.Synchronization.Tests.Nfa
             var nfa = BranchAndDrop();
             var options = new NfaDirectingSearchOptions { NodeBudget = 2 };
 
-            var result = nfa.ShortestD3Word(options);
+            var result = nfa.ShortestD1Word(options);
 
             Assert.Equal(SearchStatus.BudgetExceeded, result.Status);
             Assert.Equal(2, result.ExploredNodes);
             Assert.False(result.Found);
             Assert.Empty(result.Word);
-            Assert.Throws<SynchronizationBudgetException>(() => nfa.IsD3Directable(options));
+            Assert.Throws<SynchronizationBudgetException>(() => nfa.IsD1Directable(options));
             options.MaxLength = 1;
-            Assert.Equal(SearchStatus.NotFound, nfa.ShortestD3Word(options).Status);
+            Assert.Equal(SearchStatus.NotFound, nfa.ShortestD1Word(options).Status);
             options.MaxLength = 2;
             options.NodeBudget = 3;
-            Assert.True(nfa.IsD3Directable(options));
+            Assert.True(nfa.IsD1Directable(options));
         }
 
         /// <summary>Cancellation interrupts the search even if the root would be a goal.</summary>
@@ -239,7 +252,7 @@ namespace UltraDES.Synchronization.Tests.Nfa
             var nfa = Unary();
             var options = new NfaDirectingSearchOptions { TargetStates = nfa.AllStates };
 
-            var error = Assert.Throws<OperationCanceledException>(() => nfa.ShortestD3Word(options, token));
+            var error = Assert.Throws<OperationCanceledException>(() => nfa.ShortestD1Word(options, token));
 
             Assert.Equal(token, error.CancellationToken);
         }
