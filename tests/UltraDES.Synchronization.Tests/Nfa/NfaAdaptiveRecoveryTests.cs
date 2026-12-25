@@ -214,11 +214,11 @@ namespace UltraDES.Synchronization.Tests.Nfa
             Assert.Equal(SearchStatus.NotFound, nfa.SynthesizeRecoveryStrategy().Status);
         }
 
-        /// <summary>An uncontrollable action is selectable by default only in the absence of commands.</summary>
+        /// <summary>ControllableEventsOnly never selects uncontrollable events, even if no command exists.</summary>
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void ActionAlphabetFallsBackToAllEventsWhenNecessary(bool hasCommand)
+        public void ControllableOnlyNeverFallsBackToUncontrollableEvents(bool hasCommand)
         {
             var events = new List<NfaEventInfo> { new NfaEventInfo(0, "merge", false) };
             if (hasCommand) events.Add(new NfaEventInfo(1, "disabled"));
@@ -227,13 +227,13 @@ namespace UltraDES.Synchronization.Tests.Nfa
                 events, new[] { (0, 0, 1), (1, 0, 1) });
             var options = new NfaAdaptiveRecoveryOptions { StartStates = nfa.AllStates, UseUncontrollableReach = false };
 
-            Assert.Equal(!hasCommand, nfa.SynthesizeRecoveryStrategy(options).Found);
+            Assert.False(nfa.SynthesizeRecoveryStrategy(options).Found);
             options.ControllableEventsOnly = false;
             var root = Assert.IsType<NfaRecoveryNode>(nfa.SynthesizeRecoveryStrategy(options).Root);
             Assert.Equal("merge", root.ActionEventName);
             Assert.True(nfa.VerifyStrategy(root, options));
             options.ControllableEventsOnly = true;
-            Assert.Equal(!hasCommand, nfa.VerifyStrategy(root, options));
+            Assert.False(nfa.VerifyStrategy(root, options));
         }
 
         /// <summary>Stopping mid-search never returns a partial policy or an impossibility claim.</summary>

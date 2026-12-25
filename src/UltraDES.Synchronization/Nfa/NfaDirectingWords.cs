@@ -253,6 +253,9 @@ namespace UltraDES.Synchronization.Nfa
             var starts = options.StartStates ?? (nfa.InitialStates.Count != 0 ? nfa.InitialStates :
                 BitSet.FromIndices(nfa.StateCount, nfa.States.Where(s => !s.IsUnsafe).Select(s => s.Index)));
             if (starts.Count == 0) return null;
+            // Unsafe starts are rejected even when uncontrollable closure is disabled.
+            // The empty word is otherwise accepted when those starts already satisfy the goal.
+            if (IsUnsafe(nfa, starts, options)) return null;
 
             // A later partial step can lose a start, even when two prefixes have the same union.
             if (mode == DirectingMode.D1 && (options.Careful || starts.Count == 1 ||

@@ -298,7 +298,7 @@ public sealed class AdversarialAuditTests
     public void UnsafeRootChangesWhenIdentityClosureIsEnabled()
     {
         var n = Model([new(0, "bad", true, isUnsafe: true)]);
-        Assert.True(n.ShortestD1Word().Found);
+        Assert.False(n.ShortestD1Word().Found); // unsafe initial state is rejected even without UR closure
         Assert.False(n.ShortestD1Word(new() { UseUncontrollableReach = true }).Found);
         Assert.False(n.SynthesizeRecoveryStrategy().Found);
     }

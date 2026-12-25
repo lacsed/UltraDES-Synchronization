@@ -18,7 +18,7 @@ namespace UltraDES.Synchronization.Nfa
         /// <summary>Reject unsafe starts and outcomes, including unsafe states visited during closure.</summary>
         public bool AvoidUnsafe { get; set; } = true;
 
-        /// <summary>Restrict actions to controllable events when the alphabet contains any.</summary>
+        /// <summary>Restrict actions to controllable events. If none exist, the controller has no action.</summary>
         public bool ControllableEventsOnly { get; set; } = true;
 
         /// <summary>Include all finite uncontrollable continuations after each action.</summary>
@@ -252,7 +252,8 @@ namespace UltraDES.Synchronization.Nfa
 
                 var commands = nfa.ControllableEvents;
                 _close = options.UseUncontrollableReach && commands.Length < nfa.EventCount;
-                Actions = options.ControllableEventsOnly && commands.Length > 0
+                // ControllableEventsOnly never falls back to uncontrollable events.
+                Actions = options.ControllableEventsOnly
                     ? commands : Enumerable.Range(0, nfa.EventCount).ToArray();
                 Start = options.StartStates ?? (nfa.InitialStates.Count > 0 ? nfa.InitialStates :
                     BitSet.FromIndices(nfa.StateCount, nfa.States.Where(s => !s.IsUnsafe).Select(s => s.Index)));
